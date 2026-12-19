@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b5c8a">
+<meta name="format-detection" content="telephone=no">
+<title>Khai thông tin DS-160</title>
+<style>
+/*FONTS*/
+/*CSS*/
+/* ===== Giao diện kiểu iOS (Apple HIG) – chỉ áp dụng cho form khách khai ===== */
+:root{--ink:#000;--mut:rgba(60,60,67,.6);--line:rgba(60,60,67,.29);--bg:#f2f2f7;--card:#fff;--ac:#007aff;--ac-ink:#fff;--tint:rgba(0,122,255,.12);
+  --fill:rgba(118,118,128,.12);--err:#d70015;--err-bg:rgba(255,59,48,.12);--warn:#a05a00;--warn-bg:rgba(255,149,0,.14);--ok:#248a3d;--ok-bg:rgba(52,199,89,.14);--bar:rgba(249,249,249,.82);--r:12px;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--ink:#fff;--mut:rgba(235,235,245,.6);--line:rgba(84,84,88,.65);--bg:#000;--card:#1c1c1e;--ac:#0a84ff;--tint:rgba(10,132,255,.18);
+  --fill:rgba(118,118,128,.24);--err:#ff6961;--err-bg:rgba(255,69,58,.18);--warn:#ffb340;--warn-bg:rgba(255,159,10,.18);--ok:#30d158;--ok-bg:rgba(48,209,88,.18);--bar:rgba(29,29,31,.8);color-scheme:dark}}
+body{font-size:17px;line-height:1.35;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+h2{font-size:34px;letter-spacing:-.02em;margin:4px 4px 18px}
+h3{font-size:20px;margin:24px 4px 8px}
+/* Thanh trên cùng: mờ trong suốt như Navigation Bar */
+.top{position:sticky;top:0;z-index:5;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--line);padding:8px 20px;padding-top:max(8px,env(safe-area-inset-top));display:flex;gap:12px;align-items:center;min-height:52px}
+.top h1{font-size:17px;font-weight:600;margin-right:auto;letter-spacing:-.01em}
+.saved{font-size:13px;color:var(--mut)}
+.tools{display:flex;gap:4px 12px;align-items:center}
+#more{display:none}
+button.link,#more{background:none;border:0;color:var(--ac);font-weight:400;padding:6px 8px;text-decoration:none;min-height:44px;font-size:17px}
+button.link.danger{color:var(--err)}button.link:active,#more:active{opacity:.4}
+.bar{display:block;position:absolute;left:0;right:0;bottom:-.5px;height:2px;background:transparent}.bar i{display:block;height:100%;background:var(--ac);border-radius:0 2px 2px 0;transition:width .3s ease}
+/* Bố cục */
+.wrap{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1040px;margin:0 auto;gap:32px;padding:24px 20px 40px}
+#main{max-width:640px}
+nav ol{list-style:none;margin:0;padding:6px;position:sticky;top:76px;background:var(--card);border-radius:var(--r)}
+nav button{width:100%;display:flex;justify-content:space-between;gap:8px;text-align:left;background:none;border:0;color:var(--ink);font-weight:400;padding:10px 12px;border-radius:8px;min-height:44px}
+nav button:hover{background:var(--fill);filter:none}nav button[aria-current]{background:var(--ac);color:#fff;font-weight:600}
+nav .n{font-size:15px;color:var(--mut);white-space:nowrap;font-weight:400}nav .n.done{color:var(--ok)}nav button[aria-current] .n{color:rgba(255,255,255,.85)}
+#jump{display:none}
+/* Nhóm ô kiểu Inset Grouped List */
+#main>div>.field,#main>div>.list{background:var(--card);margin:0;padding:12px 16px;max-width:none;position:relative}
+#main>div>.field::after,#main>div>.list::after{content:"";position:absolute;left:16px;right:0;bottom:0;border-bottom:.5px solid var(--line)}
+#main>div>:is(.field,.list):not(:is(.field,.list)+*){border-top-left-radius:var(--r);border-top-right-radius:var(--r)}
+#main>div>:is(.field,.list):not(:has(+:is(.field,.list))){border-bottom-left-radius:var(--r);border-bottom-right-radius:var(--r);margin-bottom:22px}
+#main>div>:is(.field,.list):not(:has(+:is(.field,.list)))::after{display:none}
+.lab{font-weight:600;font-size:15px;margin-bottom:6px}
+.opt{font-weight:400;color:var(--mut)}.hint,.en{font-size:13px;color:var(--mut);margin:-2px 0 8px;line-height:1.35}
+.note{background:var(--tint);color:var(--ink);padding:12px 16px;border-radius:var(--r);max-width:none;margin:0 0 18px;font-size:15px}
+/* Ô nhập: nền xám nhạt, không viền */
+input:not([type=radio]):not([type=checkbox]),select,textarea{min-height:44px;padding:10px 12px;border:0;border-radius:10px;background:var(--fill);font-size:17px;-webkit-appearance:none;appearance:none}
+input::placeholder,textarea::placeholder{color:var(--mut)}
+select{padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+input:focus,select:focus,textarea:focus{outline:0;box-shadow:0 0 0 3px var(--tint),inset 0 0 0 1.5px var(--ac)}
+[aria-invalid=true]{box-shadow:inset 0 0 0 1.5px var(--err)!important}
+:focus-visible{outline:3px solid var(--tint);outline-offset:2px}
+/* Có/Không: Segmented Control */
+.yn{display:flex;gap:0;background:var(--fill);border-radius:9px;padding:2px;max-width:320px}
+.yn .pill{flex:1}.pill span{min-width:0;border:0;background:transparent;border-radius:7px;padding:8px 10px;font-size:15px;font-weight:500;min-height:36px;line-height:20px}
+.pill input:checked+span{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+@media(prefers-color-scheme:dark){.pill input:checked+span{background:#636366}}
+/* Ô đánh dấu: công tắc iOS */
+.chk{justify-content:space-between;flex-direction:row-reverse;gap:12px;min-height:44px;font-size:17px}
+.chk input{-webkit-appearance:none;appearance:none;flex:none;width:51px;height:31px;border-radius:31px;background:var(--fill);position:relative;margin:0;cursor:pointer;transition:background .2s}
+.chk input::before{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 3px 1px rgba(0,0,0,.06);transition:transform .2s}
+.chk input:checked{background:#34c759}.chk input:checked::before{transform:translateX(20px)}
+.date{max-width:380px;gap:8px}.date select{padding-right:28px;padding-left:12px;background-position:right 10px center}
+/* Danh sách nhiều dòng */
+.list legend{font-weight:600;font-size:15px;float:left;width:100%;margin-bottom:6px}.list legend+*{clear:both}
+.row{margin-bottom:8px}.row.big{background:var(--bg);border:0;border-radius:10px;padding:12px}
+.row.big .field{margin-bottom:12px}.row.big :is(input:not([type=radio]):not([type=checkbox]),select,textarea){background-color:var(--card)}
+button.del{color:var(--err)!important}
+.msgs{font-size:13px;margin-top:6px}
+.trans{background:var(--tint);border-radius:10px}
+/* Nút */
+button{min-height:50px;padding:12px 20px;border-radius:var(--r);border:0;background:var(--ac);color:#fff;font-weight:600;font-size:17px;letter-spacing:-.01em}
+button:hover{filter:none;opacity:.92}button:active{opacity:.6}
+button.ghost{background:var(--tint);color:var(--ac)}button.ghost:hover{background:var(--tint)}
+.list>button.ghost{min-height:44px;font-weight:500;background:none;padding:8px 0;color:var(--ac)}
+/* Thanh nút dưới cùng: Toolbar mờ */
+.foot{display:flex;gap:10px;margin-top:8px}
+.foot.end{flex-wrap:wrap}
+/* Trang xem lại */
+.box{padding:14px 16px;border-radius:var(--r);margin:0 0 18px;max-width:none}.box.ok{background:var(--ok-bg)}.box.err{background:var(--err-bg)}.box.warn{background:var(--warn-bg)}
+.box p{margin:0}.box p+p{margin-top:6px}
+.todo{list-style:none;padding:0 0 0 16px;margin:0 0 22px;max-width:none;background:var(--card);border-radius:var(--r)}
+.todo li{border-bottom:.5px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 8px 6px 0;font-size:15px;min-height:44px}.todo li:last-child{border-bottom:0}
+.send{max-width:none;background:var(--card);border-radius:var(--r);padding:14px 16px 14px 36px;margin:0 0 18px;font-size:15px}.send li{margin-bottom:6px}.send li:last-child{margin:0}
+/* Điện thoại */
+@media(max-width:760px){
+  .top{padding-left:16px;padding-right:8px}.top .saved{display:none}
+  #more{display:block}
+  .tools{display:none;position:absolute;right:8px;top:calc(100% + 6px);flex-direction:column;align-items:stretch;gap:0;background:var(--card);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.2);padding:0;min-width:240px;overflow:hidden}
+  .tools.open{display:flex}.tools button.link{text-align:left;padding:12px 16px;border-top:.5px solid var(--line);border-radius:0}
+  .tools .saved{display:block;padding:10px 16px}
+  .wrap{display:block;padding:12px 16px 0}nav ol{display:none}
+  #jump{display:block;margin-bottom:6px;font-size:15px;font-weight:600;color:var(--ac);background-color:transparent;padding-left:4px;min-height:40px;max-width:100%}
+  h2{font-size:30px;margin-bottom:14px}
+  .yn{max-width:none}.date{max-width:none;grid-template-columns:1.15fr 1.5fr 1fr}
+  .foot{position:sticky;bottom:0;z-index:4;margin:12px -16px 0;padding:10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line)}
+  .foot button{flex:1}.foot.end{flex-direction:column-reverse}
+  .field,.list{scroll-margin:80px 0 110px}
+  #nosave,#inapp{margin:12px 16px 0!important}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><h1>Khai thông tin DS-160</h1>
+<button class="ghost" id="more" type="button" aria-expanded="false" aria-controls="tools">Tùy chọn</button>
+<div class="tools" id="tools"><span class="saved" id="saved" role="status"></span>
+<button class="link" id="open" type="button">Mở file đã lưu</button><input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+<button class="link danger" id="wipe" type="button">Xóa hết dữ liệu</button></div>
+<div class="bar" aria-hidden="true"><i id="prog"></i></div></header>
+<div class="box warn" id="nosave" hidden style="margin:12px 16px 0"><p>Trình duyệt này không tự lưu được. Hãy khai xong và gửi file trong một lần, đừng đóng trang giữa chừng.</p></div>
+<div class="box warn" id="inapp" hidden style="margin:12px 16px 0"><p><b>Bạn đang mở trong Zalo/Facebook.</b> Trình duyệt trong ứng dụng này có thể không tải hoặc gửi được file.</p><p>Hãy bấm nút <b>⋯</b> ở góc trên và chọn <b>Mở bằng trình duyệt</b> (Safari hoặc Chrome) trước khi khai.</p></div>
+<div class="wrap"><nav aria-label="Các phần"><ol id="nav"></ol><select id="jump" aria-label="Chuyển đến phần"></select></nav><main id="main"></main></div>
+<script>
+/*JS*/
+(() => {
+  const h = DS.h, $ = id => document.getElementById(id), KEY = 'ds160-khach';
+  const END = DS.SECTIONS.length; let d = {}, cur = 0; const seen = new Set();
+  // Một số trình duyệt chặn lưu trữ khi mở file trực tiếp; khi đó vẫn khai được nhưng không tự lưu.
+  const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); return true; } catch { return false; } } };
+  const old = store.get(); if (old?.d) { d = old.d; cur = Math.min(old.cur || 0, END); (old.seen || []).forEach(x => seen.add(x)); }
+  let timer;
+  const keep = () => { clearTimeout(timer); timer = setTimeout(() => { const ok = store.set({ d, cur, seen: [...seen] }); $('saved').textContent = ok ? 'Đã tự lưu trên máy này' : 'Trình duyệt này không tự lưu. Hãy tải file trước khi đóng'; $('nosave').hidden = ok; }, 300); };
+  const errs = () => DS.check(d).filter(x => x.lvl === 'err');
+  const go = i => { if (cur < END) seen.add(DS.SECTIONS[cur].id); cur = i; draw(); keep(); scrollTo(0, 0); $('main').querySelector('h2')?.focus({ preventScroll: true }); };
+  function nav() {
+    const e = errs(), items = [...DS.SECTIONS, { id: 'end', vi: 'Xem lại và gửi' }];
+    const state = s => { const n = e.filter(x => x.sec === s.id).length; return s.id === 'end' ? ['', ''] : n ? [seen.has(s.id) ? `còn ${n}` : '', ''] : ['Xong', 'done']; };
+    $('nav').replaceChildren(...items.map((s, i) => { const [t, c] = state(s); return h('li', {}, h('button', { type: 'button', 'aria-current': i === cur ? 'step' : null, onclick: () => go(i) }, h('span', {}, s.vi), h('span', { class: 'n ' + c }, t))); }));
+    $('prog').style.width = Math.round(100 * cur / END) + '%';
+    $('jump').replaceChildren(...items.map((s, i) => h('option', { value: i, selected: i === cur }, `${i + 1}/${items.length}. ${s.vi}${state(s)[0] ? ' – ' + state(s)[0].toLowerCase() : ''}`)));
+  }
+  function draw() {
+    nav(); const m = $('main'); if (cur === END) return end(m);
+    const s = DS.SECTIONS[cur], body = h('div'); m.replaceChildren(body);
+    const ctx = { d, issues: [], save: st => { keep(); nav(); if (st) paint(); } };
+    const paint = () => { ctx.issues = seen.has(s.id) ? DS.check(d) : []; DS.renderSection(body, s, ctx); };
+    paint();
+    m.append(h('div', { class: 'foot' }, cur > 0 && h('button', { type: 'button', class: 'ghost', onclick: () => go(cur - 1) }, 'Quay lại'), h('button', { type: 'button', onclick: () => go(cur + 1) }, 'Tiếp tục')));
+  }
+  function end(m) {
+    DS.SECTIONS.forEach(s => seen.add(s.id)); nav(); const all = DS.check(d), e = all.filter(x => x.lvl === 'err'), w = all.filter(x => x.lvl === 'warn');
+    const line = x => h('li', {}, h('span', {}, x.msg), h('button', { type: 'button', class: 'link', onclick: () => { go(DS.SECTIONS.findIndex(s => s.id === x.sec)); const b = $([x.k, x.sub ? x.i : null, x.sub].filter(y => y != null).join('_') + '_box'); b?.scrollIntoView({ block: 'center' }); b?.querySelector('input,select,textarea')?.focus({ preventScroll: true }); } }, 'Sửa'));
+    m.replaceChildren(h('h2', { tabIndex: -1 }, 'Xem lại và gửi'),
+      h('div', { class: 'box ' + (e.length ? 'err' : 'ok') }, h('p', {}, e.length ? `Còn ${e.length} câu chưa trả lời hoặc chưa đúng.` : 'Đã trả lời đủ các câu bắt buộc.')),
+      e.length ? h('ul', { class: 'todo' }, e.map(line)) : '', w.length ? h('h3', {}, 'Nên kiểm tra lại') : '', w.length ? h('ul', { class: 'todo' }, w.map(line)) : '',
+      h('ol', { class: 'send' }, canShare ? h('li', {}, 'Bấm “Gửi file”, chọn Zalo, Messenger hoặc Email, rồi gửi cho người làm hồ sơ của bạn.') : [h('li', {}, 'Tải file thông tin về máy.'), h('li', {}, 'Gửi file đó cho người làm hồ sơ của bạn.')], h('li', {}, 'Nếu dùng máy chung, bấm “Xóa hết dữ liệu” trong mục Tùy chọn sau khi gửi.')),
+      h('div', { class: 'foot end' }, h('button', { type: 'button', class: 'ghost', onclick: () => go(END - 1) }, 'Quay lại'),
+        canShare && h('button', { type: 'button', class: 'ghost', onclick: save }, 'Lưu về máy'),
+        h('button', { type: 'button', onclick: canShare ? share : save }, canShare ? (e.length ? 'Gửi file (chưa đủ)' : 'Gửi file') : (e.length ? 'Tải file (chưa đủ)' : 'Tải file thông tin'))));
+  }
+  // Gửi thẳng file qua Zalo/Email bằng bảng chia sẻ của điện thoại; máy tính thì tải về như cũ
+  const xfile = () => new File([DS.profileToXlsx(d)], DS.fileName(d), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const touch = matchMedia('(pointer:coarse)').matches;
+  const canShare = touch && !!navigator.canShare && (() => { try { return navigator.canShare({ files: [new File(['x'], 'a.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })] }); } catch { return false; } })();
+  const save = () => DS.download(DS.profileToXlsx(d), DS.fileName(d));
+  const share = async () => { try { await navigator.share({ files: [xfile()], title: DS.fileName(d), text: 'Thông tin DS-160' }); } catch (x) { if (x.name !== 'AbortError') save(); } };
+  if (/Zalo|FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly/i.test(navigator.userAgent)) $('inapp').hidden = false;
+  const menu = open => { $('tools').classList.toggle('open', open); $('more').setAttribute('aria-expanded', open); };
+  $('more').onclick = e => { e.stopPropagation(); menu(!$('tools').classList.contains('open')); };
+  document.addEventListener('click', e => { if (!$('tools').contains(e.target)) menu(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
+  $('jump').onchange = e => go(+e.target.value);
+  $('open').onclick = () => { menu(false); $('file').click(); };
+  $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (Object.keys(d).length && !confirm('Thay toàn bộ thông tin đang khai bằng nội dung trong file này?')) return; try { d = (await DS.openFile(f)).d; seen.clear(); go(0); } catch (x) { alert('Không mở được file: ' + x.message); } };
+  $('wipe').onclick = () => { menu(false); if (!confirm('Xóa toàn bộ thông tin đã khai trên máy này? Không thể khôi phục.')) return; clearTimeout(timer); d = {}; cur = 0; seen.clear(); store.set(null); draw(); $('saved').textContent = 'Đã xóa'; };
+  draw();
+})();
+</script>
+</body>
+</html>

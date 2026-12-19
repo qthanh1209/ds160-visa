@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Điền DS-160",
+  "version": "1.0.0",
+  "description": "Kiểm tra hồ sơ khách và điền từng trang DS-160 trên ceac.state.gov. Dữ liệu chỉ lưu trên máy này.",
+  "minimum_chrome_version": "116",
+  "permissions": ["sidePanel", "scripting", "storage"],
+  "host_permissions": ["https://ceac.state.gov/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Mở bảng điền DS-160" },
+  "side_panel": { "default_path": "panel.html" }
+}

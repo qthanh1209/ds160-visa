@@ -1,0 +1,21 @@
+@font-face{font-family:'SVN-Jeko';font-weight:400;src:url(fonts/SVN-Jeko-Regular.otf)}
+@font-face{font-family:'SVN-Jeko';font-weight:600;src:url(fonts/SVN-Jeko-SemiBold.otf)}
+@font-face{font-family:'SVN-Jeko';font-weight:700;src:url(fonts/SVN-Jeko-Bold.otf)}
+body{font-size:15px}h2{font-size:19px;margin-bottom:12px}h3{font-size:16px;margin:20px 0 6px}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 14px 0;position:sticky;top:0;z-index:2}
+header>label{font-size:13px;color:var(--mut)}
+.bar{display:flex;gap:8px}.bar select{min-width:0}.bar button{white-space:nowrap}
+.tabs{display:flex;margin-top:8px}.tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--mut);padding:8px 4px}
+.tabs button:hover{filter:none;color:var(--ink)}.tabs [aria-selected=true]{color:var(--ac);border-color:var(--ac)}
+main{padding:16px 14px 60px}p{margin:0 0 12px}
+#msg:not(:empty){margin:12px 14px 0;padding:10px 12px;border-radius:6px;background:var(--tint)}#msg.err{background:var(--err-bg);color:var(--err)}
+.go{width:100%;margin:4px 0 14px}
+dl{margin:0;font-size:14px}dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere;font-weight:600}dd.no{color:var(--warn);font-weight:400}
+.res{padding:10px 12px;border-radius:6px;margin:0 0 12px;font-size:14px}.res.ok{background:var(--ok-bg)}.res.warn{background:var(--warn-bg)}.res.err{background:var(--err-bg)}
+.res ul{margin:4px 0 0;padding-left:18px}.res b{font-weight:600}
+.iss{list-style:none;margin:0;padding:0;font-size:14px}.iss li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;justify-content:space-between;align-items:start}
+.iss button{min-height:0;flex:none;font-size:14px;padding:0 4px}
+.more{margin-top:28px;display:flex;flex-wrap:wrap;gap:8px}
+#sec{margin-bottom:16px}
+.acts{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}

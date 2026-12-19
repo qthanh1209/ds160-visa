@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Điền DS-160</title>
+<link rel="stylesheet" href="lib/ui.css">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <label for="who">Hồ sơ</label>
+  <div class="bar"><select id="who"></select><button id="add" type="button">Nhập file</button><input type="file" id="file" accept=".xlsx" multiple hidden></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-fill" type="button">Điền CEAC</button><button role="tab" id="t-check" type="button">Kiểm tra</button><button role="tab" id="t-data" type="button">Dữ liệu</button>
+  </div>
+</header>
+<div id="msg" role="status"></div>
+<main id="main"></main>
+<script src="lib/codes.js"></script><script src="lib/schema.js"></script><script src="lib/core.js"></script><script src="lib/xlsx.js"></script><script src="lib/import-mau-cu.js"></script><script src="lib/ceac.js"></script><script src="lib/filler.js"></script><script src="lib/ui.js"></script><script src="panel.js"></script>
+</body>
+</html>
