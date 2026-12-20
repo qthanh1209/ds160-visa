@@ -131,6 +131,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
 <div class="box warn" id="nosave" hidden style="margin:12px 16px 0"><p>Trình duyệt này không tự lưu được. Hãy khai xong và gửi file trong một lần, đừng đóng trang giữa chừng.</p></div>
 <div class="box warn" id="inapp" hidden style="margin:12px 16px 0"><p><b>Bạn đang mở trong Zalo/Facebook.</b> Trình duyệt trong ứng dụng này có thể không tải hoặc gửi được file.</p><p>Hãy bấm nút <b>⋯</b> ở góc trên và chọn <b>Mở bằng trình duyệt</b> (Safari hoặc Chrome) trước khi khai.</p></div>
 <input type="file" id="scanFile" accept="image/*" hidden>
+<input type="file" id="tripFile" accept="application/pdf,.pdf,image/*" multiple hidden>
 <dialog class="sheet" id="sheet"><div class="in" id="sheetIn"></div></dialog>
 <div class="wrap"><nav aria-label="Các phần"><ol id="nav"></ol><select id="jump" aria-label="Chuyển đến phần"></select></nav><main id="main"></main></div>
 <script>
@@ -152,58 +153,73 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
     $('prog').style.width = Math.round(100 * cur / END) + '%';
     $('jump').replaceChildren(...items.map((s, i) => h('option', { value: i, selected: i === cur }, `${i + 1}/${items.length}. ${s.vi}${state(s)[0] ? ' – ' + state(s)[0].toLowerCase() : ''}`)));
   }
-  // ----- Điền nhanh từ ảnh căn cước / hộ chiếu -----
-  const SCAN = ['start', 'personal', 'nat', 'contact', 'ppt'];
+  // ----- Điền nhanh từ giấy tờ, vé máy bay, đặt phòng -----
+  const ID_SECS = ['start', 'personal', 'nat', 'contact', 'ppt'], TRIP_SECS = ['start', 'travel', 'usc'];
+  const SCAN = [...new Set([...ID_SECS, ...TRIP_SECS])];
   let scanKind = 'cccd';
-  const scanCard = () => h('section', { class: 'scan', 'aria-label': 'Điền nhanh từ giấy tờ' },
+  const scanCard = id => h('section', { class: 'scan', 'aria-label': 'Điền nhanh' },
     h('b', {}, 'Điền nhanh từ giấy tờ'),
-    h('p', {}, 'Chụp hoặc chọn ảnh, form tự điền họ tên, ngày sinh, số giấy tờ… Ảnh chỉ được đọc trên máy của bạn, không gửi đi đâu.'),
-    h('div', { class: 'btns' },
+    h('p', {}, 'Chụp hoặc chọn ảnh/PDF, form tự điền, bạn xem lại trước khi điền. File chỉ được đọc trên máy của bạn, không gửi đi đâu.'),
+    ID_SECS.includes(id) && h('div', { class: 'btns' },
       h('button', { type: 'button', class: 'ghost', onclick: () => pick('cccd') }, 'Căn cước (mặt có mã QR)'),
-      h('button', { type: 'button', class: 'ghost', onclick: () => pick('passport') }, 'Hộ chiếu (trang có ảnh)')));
+      h('button', { type: 'button', class: 'ghost', onclick: () => pick('passport') }, 'Hộ chiếu (trang có ảnh)')),
+    TRIP_SECS.includes(id) && h('div', { class: 'btns', style: ID_SECS.includes(id) ? 'margin-top:8px' : null },
+      h('button', { type: 'button', class: 'ghost', onclick: () => pickTrip() }, 'Vé máy bay'),
+      h('button', { type: 'button', class: 'ghost', onclick: () => pickTrip() }, 'Booking khách sạn (nếu có)')));
   const pick = k => { scanKind = k; $('scanFile').click(); };
+  const pickTrip = () => $('tripFile').click();
   const sheet = (title, ...kids) => { $('sheetIn').replaceChildren(h('header', {}, title), ...kids); if (!$('sheet').open) $('sheet').showModal(); };
   const closeSheet = () => $('sheet').open && $('sheet').close();
   const toast = t => { const e = h('div', { class: 'toast', role: 'status' }, t); document.body.append(e); setTimeout(() => e.remove(), 3500); };
-  const show = (k, v) => { const f = DS.FIELD[k]; return f.t === 'date' ? DS.showDate(v) : (f.opts || f.t === 'country') ? DS.optText(f, v) : String(v); };
+  const show = (k, v) => { if (k === 'places') return v.join(', '); const f = DS.FIELD[k]; return f.t === 'date' ? DS.showDate(v) : (f.opts || f.t === 'country' || f.t === 'state' || f.t === 'yn') ? (f.t === 'yn' ? (v === 'Y' ? 'Có' : 'Không') : DS.optText(f, v)) : String(v); };
   const same = (a, b) => DS.fold(a) === DS.fold(b);
   const NOTE = {
     cccd: 'Mã QR không có nơi sinh và số điện thoại, bạn tự điền các ô đó.',
     passport: 'Dòng mã không có ngày cấp và nơi cấp hộ chiếu, bạn tự điền ở phần Hộ chiếu.',
+    travel: 'Khách sạn được điền làm nơi ở và người liên hệ ở Mỹ. Nếu bạn có người thân/bạn bè ở Mỹ, hãy sửa phần Người liên hệ.',
   };
-  $('scanFile').onchange = async e => {
-    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
-    const title = scanKind === 'cccd' ? 'Đọc căn cước' : 'Đọc hộ chiếu';
-    const st = h('span', {}, 'Đang mở ảnh…');
-    sheet(title, h('div', { class: 'bd' }, h('div', { class: 'st', role: 'status' }, h('span', { class: 'spin', 'aria-hidden': 'true' }), st)));
-    let r;
-    try { r = await DS.scanDoc(file, scanKind, t => { st.textContent = t; }); }
-    catch (x) {
-      return sheet(title, h('div', { class: 'bd' }, h('div', { class: 'box err' }, h('p', {}, x.message))),
-        h('div', { class: 'ft' }, h('button', { type: 'button', class: 'ghost', onclick: closeSheet }, 'Đóng'), h('button', { type: 'button', onclick: () => { closeSheet(); pick(scanKind); } }, 'Chọn ảnh khác')));
-    }
+  const busy = title => { const st = h('span', {}, 'Đang mở file…'); sheet(title, h('div', { class: 'bd' }, h('div', { class: 'st', role: 'status' }, h('span', { class: 'spin', 'aria-hidden': 'true' }), st))); return t => { st.textContent = t; }; };
+  const fail = (title, x, again) => sheet(title, h('div', { class: 'bd' }, h('div', { class: 'box err' }, h('p', {}, x.message))),
+    h('div', { class: 'ft' }, h('button', { type: 'button', class: 'ghost', onclick: closeSheet }, 'Đóng'), h('button', { type: 'button', onclick: () => { closeSheet(); again(); } }, 'Chọn file khác')));
+  const review = (title, r) => {
     const rows = Object.entries(r.f).filter(([k, v]) => v && DS.FIELD[k]).map(([k, v]) => {
       const had = d[k] != null && d[k] !== '' && !same(d[k], v), bad = r.checks && r.checks[k] === false;
       return { k, v, had, bad, on: !had && !bad };
     });
-    const list = h('ul', { class: 'res' }, rows.map(x => h('li', {}, h('label', {},
-      h('input', { type: 'checkbox', checked: x.on, onchange: ev => { x.on = ev.target.checked; btn.textContent = label(); } }),
-      h('span', {}, h('div', { class: 'k' }, DS.FIELD[x.k].vi), h('div', { class: 'v' }, show(x.k, x.v)),
-        x.had && h('div', { class: 'w' }, 'Đang khai: ' + show(x.k, d[x.k])),
-        x.bad && h('div', { class: 'w' }, 'Có thể đọc sai, hãy so lại với giấy tờ'))))));
+    const newPlaces = (r.places || []).filter(p => !(d.places || []).some(x => same(x.v, p)));
+    if (newPlaces.length) rows.push({ k: 'places', v: newPlaces, on: true });
     const label = () => { const n = rows.filter(x => x.on).length; return n ? `Điền ${n} mục` : 'Không điền gì'; };
     const btn = h('button', { type: 'button', onclick: () => {
-      const n = rows.filter(x => x.on).map(x => { d[x.k] = x.v; return x; }).length;
+      let n = 0;
+      rows.filter(x => x.on).forEach(x => { n++; if (x.k === 'places') d.places = [...(d.places || []).filter(p => p.v), ...x.v.map(v => ({ v }))]; else d[x.k] = x.v; });
       closeSheet(); keep(); draw(); if (n) toast(`Đã điền ${n} mục. Hãy kiểm tra lại cho đúng giấy tờ.`);
     } }, label());
-    sheet(title, h('div', { class: 'bd' }, h('p', { class: 'nt' }, 'Bỏ chọn mục nào bạn không muốn điền.'), list, h('p', { class: 'nt' }, NOTE[r.kind] || '')),
+    const list = h('ul', { class: 'res' }, rows.map(x => h('li', {}, h('label', {},
+      h('input', { type: 'checkbox', checked: x.on, onchange: ev => { x.on = ev.target.checked; btn.textContent = label(); } }),
+      h('span', {}, h('div', { class: 'k' }, x.k === 'places' ? 'Chuyến đi · Những nơi sẽ đến ở Mỹ (thêm vào)' : `${DS.SECTIONS.find(z => z.id === DS.FIELD[x.k].sec).vi} · ${DS.FIELD[x.k].vi}`), h('div', { class: 'v' }, show(x.k, x.v)),
+        x.had && h('div', { class: 'w' }, 'Đang khai: ' + show(x.k, d[x.k])),
+        x.bad && h('div', { class: 'w' }, 'Có thể đọc sai, hãy so lại với giấy tờ'))))));
+    const segs = (r.segs || []).filter(s => s.from && s.to);
+    sheet(title, h('div', { class: 'bd' }, h('p', { class: 'nt' }, 'Bỏ chọn mục nào bạn không muốn điền.'), list,
+      segs.length ? h('p', { class: 'nt' }, 'Các chặng bay đọc được: ' + segs.map(s => `${s.from}→${s.to}${s.flight ? ' ' + s.flight : ''}${s.dep ? ' ' + DS.showDate(s.dep) : ''}`).join('; ') + '.') : '',
+      (r.notes || []).map(t => h('p', { class: 'nt' }, t)), h('p', { class: 'nt' }, NOTE[r.kind] || '')),
       h('div', { class: 'ft' }, h('button', { type: 'button', class: 'ghost', onclick: closeSheet }, 'Hủy'), btn));
+  };
+  $('scanFile').onchange = async e => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    const title = scanKind === 'cccd' ? 'Đọc căn cước' : 'Đọc hộ chiếu', p = busy(title);
+    try { review(title, await DS.scanDoc(file, scanKind, p)); } catch (x) { fail(title, x, () => pick(scanKind)); }
+  };
+  $('tripFile').onchange = async e => {
+    const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+    const title = 'Đọc vé máy bay / đặt phòng', p = busy(title);
+    try { review(title, await DS.scanTravel(files, p)); } catch (x) { fail(title, x, pickTrip); }
   };
   function draw() {
     nav(); const m = $('main'); if (cur === END) return end(m);
     const s = DS.SECTIONS[cur], body = h('div'); m.replaceChildren(body);
     const ctx = { d, issues: [], save: st => { keep(); nav(); if (st) paint(); } };
-    const card = SCAN.includes(s.id) && scanCard();
+    const card = SCAN.includes(s.id) && scanCard(s.id);
     const paint = () => { ctx.issues = seen.has(s.id) ? DS.check(d) : []; DS.renderSection(body, s, ctx); if (card) body.querySelector('h2').after(card); };
     paint();
     m.append(h('div', { class: 'foot' }, cur > 0 && h('button', { type: 'button', class: 'ghost', onclick: () => go(cur - 1) }, 'Quay lại'), h('button', { type: 'button', onclick: () => go(cur + 1) }, 'Tiếp tục')));

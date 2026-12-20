@@ -8,7 +8,7 @@ foreach ($w in @(@(400, 'Regular'), @(600, 'SemiBold'), @(700, 'Bold'))) {
   $fonts += "@font-face{font-family:'SVN-Jeko';font-weight:$($w[0]);src:url(data:font/otf;base64,$b)}`n"
 }
 $js = ''
-foreach ($n in 'codes', 'schema', 'core', 'xlsx', 'import-mau-cu', 'ui', 'scan') { $js += [IO.File]::ReadAllText((Join-Path $lib "$n.js"), $utf8) + "`n" }
+foreach ($n in 'codes', 'schema', 'core', 'xlsx', 'import-mau-cu', 'ui', 'travel', 'scan') { $js += [IO.File]::ReadAllText((Join-Path $lib "$n.js"), $utf8) + "`n" }
 $html = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'form.html'), $utf8)
 $html = $html.Replace('/*FONTS*/', $fonts).Replace('/*CSS*/', [IO.File]::ReadAllText((Join-Path $lib 'ui.css'), $utf8)).Replace('/*JS*/', $js)
 $out = Join-Path $root 'khach-khai-ds160.html'

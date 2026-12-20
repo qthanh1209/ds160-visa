@@ -170,6 +170,73 @@
     return best;
   };
 
+  // ---------- Vé máy bay / đặt phòng: lấy chữ từ PDF hoặc ảnh ----------
+  let textWorker;
+  const textOcr = async progress => {
+    if (textWorker) return textWorker;
+    if (location.protocol === 'file:') throw new Error('Đọc ảnh chỉ chạy khi mở form bằng link web, không chạy khi mở file trực tiếp.');
+    progress('Đang tải bộ đọc chữ (chỉ lần đầu, khoảng 10 MB)…');
+    await script(vendor('tesseract.min.js'));
+    textWorker = await window.Tesseract.createWorker(['eng', 'vie'], 1, {
+      workerPath: vendor('worker.min.js'), corePath: vendor(''), langPath: vendor('').replace(/\/$/, ''),
+      logger: m => { if (/loading/.test(m.status)) progress(`Đang tải bộ đọc chữ… ${Math.round((m.progress || 0) * 100)}%`); },
+    });
+    return textWorker;
+  };
+  const pdfText = async (file, progress) => {
+    if (location.protocol === 'file:') throw new Error('Đọc PDF chỉ chạy khi mở form bằng link web, không chạy khi mở file trực tiếp.');
+    progress('Đang mở file PDF…');
+    const pdfjs = await import(vendor('pdf.min.mjs'));
+    pdfjs.GlobalWorkerOptions.workerSrc = vendor('pdf.worker.min.mjs');
+    let doc;
+    try { doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; }
+    catch (x) { throw new Error(x?.name === 'PasswordException' ? 'File PDF này có mật khẩu. Hãy chụp màn hình rồi tải ảnh lên.' : 'Không mở được file PDF này.'); }
+    const pages = Math.min(doc.numPages, 6); let out = '';
+    for (let i = 1; i <= pages; i++) {
+      const pg = await doc.getPage(i), tc = await pg.getTextContent();
+      const items = tc.items.filter(it => it.str?.trim()).map(it => ({ x: it.transform[4], y: it.transform[5], w: it.width || 0, h: it.height || 8, s: it.str }));
+      // Gom các mẩu chữ cùng hàng thành một dòng
+      const lines = list => {
+        const rows = [];
+        for (const it of list) { let r = rows.find(r => Math.abs(r.y - it.y) < Math.max(2, it.h * .6)); if (!r) rows.push(r = { y: it.y, items: [] }); r.items.push(it); }
+        return rows.sort((a, b) => b.y - a.y).map(r => r.items.sort((a, b) => a.x - b.x).map(i => i.s).join('  ')).join('\n') + '\n';
+      };
+      out += lines(items);
+      // Bảng có ô chữ xuống dòng (vé máy bay hay gặp): ghép các mẩu cùng cột nằm sát nhau thành một ô rồi xếp lại theo hàng
+      const cells = [];
+      for (const it of [...items].sort((a, b) => b.y - a.y)) {
+        const c = cells.find(c => c.last.y - it.y > 0 && c.last.y - it.y < it.h * 1.6 && it.x < c.x2 + 2 && it.x + it.w > c.x - 2);
+        if (c) { c.parts.push(it.s); c.last = it; c.ys.push(it.y); c.x = Math.min(c.x, it.x); c.x2 = Math.max(c.x2, it.x + it.w); }
+        else cells.push({ x: it.x, x2: it.x + it.w, last: it, parts: [it.s], ys: [it.y], h: it.h });
+      }
+      if (cells.length < items.length) out += '\n' + lines(cells.map(c => ({ x: c.x, y: c.ys.reduce((a, b) => a + b) / c.ys.length, w: c.x2 - c.x, h: c.h, s: c.parts.join(' ') })));
+      if (out.replace(/\s/g, '').length < 40 * i) { // PDF dạng ảnh quét: dựng hình rồi đọc chữ
+        const vp = pg.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+        await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        const w = await textOcr(progress); progress(`Đang đọc chữ trang ${i}/${pages}…`);
+        out += (await w.recognize(c)).data.text + '\n';
+      }
+    }
+    return out;
+  };
+  DS.fileText = async (file, progress = () => {}) => {
+    if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)) return pdfText(file, progress);
+    const img = await DS.loadImage(file), w = await textOcr(progress);
+    progress('Đang đọc chữ trong ảnh…');
+    return (await w.recognize(draw(img, {}, 0, 2000))).data.text;
+  };
+  // Đọc nhiều file vé / đặt phòng cùng lúc
+  DS.scanTravel = async (files, progress = () => {}) => {
+    const res = [];
+    for (const [i, f] of [...files].entries()) {
+      const p = t => progress(files.length > 1 ? `File ${i + 1}/${files.length}: ${t}` : t);
+      res.push(...DS.parseTravelText(await DS.fileText(f, p)));
+    }
+    const m = DS.mergeTravel(res);
+    if (!Object.keys(m.f).length) throw new Error('Không tìm thấy chặng bay đến Mỹ, ngày nhận phòng hay địa chỉ khách sạn ở Mỹ trong file. Hãy dùng file PDF vé điện tử / xác nhận đặt phòng, hoặc ảnh chụp rõ nét.');
+    return { kind: 'travel', ...m };
+  };
+
   // Đọc một ảnh giấy tờ. kind: 'cccd' | 'passport'
   DS.scanDoc = async (file, kind, progress = () => {}) => {
     progress('Đang mở ảnh…');
