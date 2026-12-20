@@ -1,0 +1,182 @@
+// Đọc thông tin từ ảnh căn cước (mã QR) và hộ chiếu (dòng mã MRZ).
+// Mọi xử lý chạy ngay trong trình duyệt; ảnh không được gửi đi đâu.
+(() => {
+  const up = s => DS.ascii(s).toUpperCase().replace(/\s+/g, ' ').trim();
+  const split = full => { const w = up(full).replace(/[^A-Z' -]/g, ' ').trim().split(/\s+/).filter(Boolean); return { surname: w[0] || '', given: w.slice(1).join(' ') }; };
+  const dmy = s => /^\d{8}$/.test(s) ? DS.makeDate(s.slice(4), s.slice(2, 4), s.slice(0, 2)) : '';
+  const city = s => {
+    const t = up(s).replace(/^(THANH PHO|TP\.?|TINH)\s+/, '').replace(/\./g, ' ').replace(/\s+/g, ' ').trim();
+    return /^(HCM|HO CHI MINH)$/.test(t) ? 'HO CHI MINH CITY' : t === 'HA NOI' ? 'HANOI' : t;
+  };
+
+  // Mã QR mặt trước CCCD/căn cước: số CCCD|số CMND cũ|Họ tên|ngày sinh ddmmyyyy|giới tính|nơi thường trú|ngày cấp
+  DS.parseCccdQR = text => {
+    const p = String(text || '').split('|').map(s => s.trim());
+    const nid = p.find(x => /^\d{12}$/.test(x)); if (!nid || p.length < 5) return null;
+    const sexI = p.findIndex(x => /^(nam|nữ|nu|male|female)$/i.test(x));
+    const dates = p.filter(x => /^\d{8}$/.test(x));
+    const name = p.find((x, i) => i !== sexI && /\p{L}{2}/u.test(x) && !x.includes(','));
+    const addr = p.find(x => x.includes(','));
+    const f = { nid, nat: 'VTNM' };
+    if (name) Object.assign(f, { native: name.normalize('NFC').toUpperCase() }, split(name));
+    if (dates[0]) f.dob = dmy(dates[0]);
+    if (sexI >= 0) f.sex = /^(nam|male)$/i.test(p[sexI]) ? 'M' : 'F';
+    if (addr) {
+      const parts = addr.split(',').map(s => s.trim()).filter(Boolean);
+      f.homeCity = city(parts.length > 1 ? parts.pop() : parts[0]);
+      if (parts.length) f.homeAddr = parts.join(', ');
+      f.homeCountry = 'VTNM';
+    }
+    return { kind: 'cccd', f, issued: dates.length > 1 ? dmy(dates[dates.length - 1]) : '' };
+  };
+
+  // ---------- MRZ (ICAO 9303) ----------
+  const W = [7, 3, 1], val = c => c === '<' ? 0 : /\d/.test(c) ? +c : c.charCodeAt(0) - 55;
+  const cd = s => String([...s].reduce((a, c, i) => a + val(c) * W[i % 3], 0) % 10);
+  const TO_D = { O: '0', Q: '0', D: '0', U: '0', I: '1', L: '1', T: '1', Z: '2', S: '5', B: '8', G: '6', A: '4' };
+  const TO_A = { 0: 'O', 1: 'I', 2: 'Z', 5: 'S', 8: 'B', 6: 'G', 4: 'A' };
+  const dig = s => s.replace(/./g, c => TO_D[c] || c);
+  const alp = s => s.replace(/./g, c => TO_A[c] || c);
+  // Thử chuỗi gốc rồi chuỗi đã đổi O→0, I→1...; trả về bản khớp số kiểm tra
+  const fix = (s, check, variants) => { const c = dig(check); for (const v of variants(s)) if (cd(v) === c) return { v, ok: true }; return { v: variants(s)[0], ok: false }; };
+  const ISO = { VNM: 'VTNM', USA: 'USA', KHM: 'CBDA', THA: 'THAI', JPN: 'JPN', KOR: 'KOR', CHN: 'CHIN', TWN: 'TWAN', HKG: 'HNK', AUS: 'ASTL', FRA: 'FRAN', DEU: 'GER', D: 'GER', GBR: 'GRBR', ITA: 'ITLY', IND: 'IND', RUS: 'RUS', LAO: 'LAOS', ESP: 'SPN', NLD: 'NETH', CHE: 'SWTZ', TUR: 'TRKY', CAN: 'CAN', SGP: 'SING', MYS: 'MLAS', PHL: 'PHIL', IDN: 'IDSA' };
+  const ymd = (s, future) => {
+    if (!/^\d{6}$/.test(s)) return '';
+    const yy = +s.slice(0, 2), now = new Date().getFullYear() % 100;
+    const y = future ? 2000 + yy : (yy > now ? 1900 : 2000) + yy;
+    return DS.toDate(DS.makeDate(y, s.slice(2, 4), s.slice(4, 6))) ? DS.makeDate(y, s.slice(2, 4), s.slice(4, 6)) : '';
+  };
+  const names = s => {
+    const n = s.split(/<{3,}/)[0].replace(/<+$/, ''); const i = n.indexOf('<<');
+    const clean = x => alp(x).replace(/</g, ' ').replace(/[^A-Z ]/g, '').replace(/\s+/g, ' ').trim();
+    return i < 0 ? { surname: clean(n), given: '' } : { surname: clean(n.slice(0, i)), given: clean(n.slice(i + 2)) };
+  };
+  const country = s => ISO[alp(s).replace(/</g, '')] || '';
+
+  const td3 = (l1, l2) => {
+    // Hộ chiếu Việt Nam: 1 chữ cái + 7 chữ số, nên ưu tiên bản đã đổi chữ giống số thành số
+    const vn = /^V[NM]M$/.test(alp(l1.slice(2, 5))), vnDoc = s => alp(s[0]) + dig(s.slice(1));
+    const docV = s => vn ? [vnDoc(s), s] : [s, s[0] + dig(s.slice(1)), dig(s)];
+    const doc = fix(l2.slice(0, 9), l2[9], docV);
+    const dob = fix(dig(l2.slice(13, 19)), l2[19], s => [s]);
+    const exp = fix(dig(l2.slice(21, 27)), l2[27], s => [s]);
+    const per = fix(l2.slice(28, 42), l2[42], s => [s, dig(s)]);
+    const sx = { M: 'M', F: 'F' }[l2[20]];
+    const f = { ...names(l1.slice(5)), pptNum: doc.v.replace(/</g, ''), dob: ymd(dob.v), pptExp: ymd(exp.v, true) };
+    const iss = country(l1.slice(2, 5)), nat = country(l2.slice(10, 13));
+    if (iss) f.pptCountry = iss; if (nat) f.nat = nat; if (sx) f.sex = sx;
+    if (l1[1] === '<' || l1[1] === 'P') f.pptType = 'R';
+    const pn = per.v.replace(/</g, ''); if (per.ok && /^\d{12}$/.test(pn)) f.nid = pn;
+    if (iss === 'VTNM') f.pptInCountry = 'VTNM';
+    const ok = [doc.ok, dob.ok, exp.ok].filter(Boolean).length;
+    return { kind: 'passport', f, ok, checks: { pptNum: doc.ok, dob: dob.ok, pptExp: exp.ok } };
+  };
+  // Mặt sau CCCD (3 dòng x 30 ký tự)
+  const td1 = (l1, l2, l3) => {
+    const dob = fix(dig(l2.slice(0, 6)), l2[6], s => [s]);
+    const opt = dig(l1.slice(15, 30)).replace(/</g, ''), doc = dig(l1.slice(5, 14)).replace(/</g, '');
+    const nid = (opt.match(/\d{12}/) || [])[0] || (/^\d{12}$/.test(doc) ? doc : '');
+    const f = { ...names(l3), dob: ymd(dob.v), nat: country(l2.slice(15, 18)) || 'VTNM' };
+    const sx = { M: 'M', F: 'F' }[l2[7]]; if (sx) f.sex = sx; if (nid) f.nid = nid;
+    return { kind: 'cccd', f, ok: dob.ok ? 2 : nid ? 1 : 0, checks: { dob: dob.ok } };
+  };
+  const tidy = l => l.toUpperCase().replace(/[«‹(\[{]/g, '<').replace(/\s/g, '').replace(/[^A-Z0-9<]/g, '');
+  DS.parseMRZ = text => {
+    const ls = String(text || '').split(/\n/).map(tidy).filter(l => l.length >= 26 && (l.match(/</g) || []).length >= 2);
+    const pad = (l, n) => (l + '<'.repeat(n)).slice(0, n);
+    let best = null;
+    for (let i = 0; i < ls.length; i++) {
+      const a = ls[i], b = ls[i + 1], c = ls[i + 2];
+      if (b && /^P/.test(a) && a.length >= 20 && b.length >= 36) {
+        // Máy đọc hay gộp chuỗi <<<< liền nhau: bù lại phần số cá nhân cho đủ 44 ký tự
+        const l2 = b.length >= 44 ? b.slice(0, 44) : b.slice(0, 28) + pad(b.slice(28, -2), 14) + b.slice(-2);
+        const r = td3(pad(a, 44), l2); if (!best || r.ok > best.ok) best = r;
+      } else if (b && c && /^[IAC]/.test(a) && a.length <= 34) {
+        const r = td1(pad(a, 30), pad(b, 30), pad(c, 30)); if (!best || r.ok > best.ok) best = r;
+      }
+    }
+    return best;
+  };
+
+  // ---------- Ảnh ----------
+  const vendor = p => new URL('vendor/' + p, location.href).href;
+  const loaded = {};
+  const script = src => loaded[src] ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete loaded[src]; no(new Error('Không tải được ' + src.split('/').pop())); }; document.head.append(s); });
+  DS.loadImage = file => new Promise((ok, no) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => { ok(i); setTimeout(() => URL.revokeObjectURL(u), 1000); }; i.onerror = () => no(new Error('Không đọc được ảnh này. Hãy chụp lại hoặc chọn ảnh JPG/PNG.')); i.src = u; });
+  // Vẽ một vùng của ảnh (tỉ lệ 0..1), xoay 0/90/180/270, đưa về chiều rộng w
+  const draw = (img, { x = 0, y = 0, w: cw = 1, h: ch = 1 } = {}, rot = 0, width = 1600, gray = false) => {
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    const sx = x * iw, sy = y * ih, sw = cw * iw, sh = ch * ih, side = rot % 180 ? sh : sw, k = Math.min(width / side, 3);
+    const c = document.createElement('canvas'), dw = Math.round(sw * k), dh = Math.round(sh * k);
+    [c.width, c.height] = rot % 180 ? [dh, dw] : [dw, dh];
+    const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+    g.translate(c.width / 2, c.height / 2); g.rotate(rot * Math.PI / 180); g.drawImage(img, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
+    if (gray) { // xám + kéo giãn tương phản để chữ MRZ rõ hơn
+      const d = g.getImageData(0, 0, c.width, c.height), p = d.data; let lo = 255, hi = 0;
+      for (let i = 0; i < p.length; i += 4) { const v = p[i] * .299 + p[i + 1] * .587 + p[i + 2] * .114; p[i] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+      const r = 255 / Math.max(1, hi - lo); for (let i = 0; i < p.length; i += 4) { const v = (p[i] - lo) * r; p[i] = p[i + 1] = p[i + 2] = v; }
+      g.putImageData(d, 0, 0);
+    }
+    return c;
+  };
+
+  DS.readQR = async img => {
+    if ('BarcodeDetector' in window) {
+      try { const r = await new BarcodeDetector({ formats: ['qr_code'] }).detect(img); if (r[0]?.rawValue) return r[0].rawValue; } catch { /* dùng jsQR */ }
+    }
+    await script(vendor('jsQR.js'));
+    const tries = [[{}, 1400], [{}, 900], [{ x: .45, w: .55, h: .6 }, 1000], [{ x: .5, w: .5, h: .5 }, 700], [{}, 600], [{ x: .3, w: .7, h: .8 }, 1400]];
+    for (const [box, w] of tries) for (const rot of [0, 90]) {
+      const c = draw(img, box, rot, w), d = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+      const r = window.jsQR(d.data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+      if (r?.data) return new TextDecoder('utf-8').decode(new Uint8Array(r.binaryData));
+      await new Promise(requestAnimationFrame);
+    }
+    return null;
+  };
+
+  let worker;
+  const ocr = async (progress) => {
+    if (worker) return worker;
+    if (location.protocol === 'file:') throw new Error('Đọc hộ chiếu chỉ chạy khi mở form bằng link web, không chạy khi mở file trực tiếp.');
+    progress('Đang tải bộ đọc chữ (chỉ lần đầu, khoảng 8 MB)…');
+    await script(vendor('tesseract.min.js'));
+    worker = await window.Tesseract.createWorker('eng', 1, {
+      workerPath: vendor('worker.min.js'), corePath: vendor(''), langPath: vendor('').replace(/\/$/, ''),
+      logger: m => { if (m.status === 'loading language traineddata' || m.status === 'loading tesseract core') progress(`Đang tải bộ đọc chữ… ${Math.round((m.progress || 0) * 100)}%`); },
+    });
+    await worker.setParameters({ tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<', tessedit_pageseg_mode: '6' });
+    return worker;
+  };
+  DS.readMRZ = async (img, progress = () => {}) => {
+    const w = await ocr(progress); const portrait = img.naturalHeight > img.naturalWidth * 1.1;
+    const plan = [[{ y: .55, h: .45 }, 0], [{ y: .35, h: .65 }, 0], [{}, 0], ...(portrait ? [[{ x: .5, w: .5 }, 90], [{ w: .5 }, 270]] : []), [{ h: .45 }, 180]];
+    let best = null, n = 0;
+    for (const [box, rot] of plan) {
+      progress(`Đang đọc dòng mã ở cuối trang hộ chiếu… (${++n}/${plan.length})`);
+      const { data } = await w.recognize(draw(img, box, rot, 1500, true));
+      const r = DS.parseMRZ(data.text); if (r && (!best || r.ok > best.ok)) best = r;
+      if (best?.ok >= 3 || (best?.kind === 'cccd' && best.ok >= 2)) break;
+    }
+    return best;
+  };
+
+  // Đọc một ảnh giấy tờ. kind: 'cccd' | 'passport'
+  DS.scanDoc = async (file, kind, progress = () => {}) => {
+    progress('Đang mở ảnh…');
+    const img = await DS.loadImage(file);
+    if (kind === 'cccd') {
+      progress('Đang tìm mã QR trên thẻ…');
+      const t = await DS.readQR(img); const r = t && DS.parseCccdQR(t);
+      if (r) return r;
+      if (t) throw new Error('Mã QR này không phải mã trên căn cước gắn chip.');
+      // Có thể khách chụp mặt sau: thử đọc dòng mã MRZ
+      const m = await DS.readMRZ(img, progress).catch(() => null);
+      if (m?.kind === 'cccd' && m.ok) return m;
+      throw new Error('Không thấy mã QR. Hãy chụp mặt trước thẻ, rõ nét, đủ sáng, mã QR ở góc trên bên phải không bị lóa.');
+    }
+    const r = await DS.readMRZ(img, progress);
+    if (!r || r.kind !== 'passport' || !r.ok) throw new Error('Không đọc được 2 dòng mã ở cuối trang hộ chiếu. Hãy chụp thẳng trang có ảnh, đủ sáng, không lóa, thấy rõ 2 dòng chữ có dấu <<<.');
+    return r;
+  };
+})();

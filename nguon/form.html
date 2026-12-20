@@ -98,6 +98,26 @@ button.ghost{background:var(--tint);color:var(--ac)}button.ghost:hover{backgroun
   .field,.list{scroll-margin:80px 0 110px}
   #nosave,#inapp{margin:12px 16px 0!important}
 }
+
+/* Điền nhanh từ giấy tờ */
+.scan{background:var(--card);border-radius:var(--r);padding:14px 16px;margin:0 0 18px}
+.scan b{display:block;font-size:17px}.scan p{margin:2px 0 12px;font-size:13px;color:var(--mut)}
+.scan .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.scan button{min-height:48px;font-size:15px;padding:8px 10px;line-height:1.25}
+dialog.sheet{border:0;padding:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(520px,100% - 24px);max-height:min(86vh,760px);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
+.sheet .in{display:flex;flex-direction:column;max-height:inherit}
+.sheet header{padding:16px 16px 8px;font-weight:600;font-size:17px;text-align:center}
+.sheet .bd{overflow:auto;padding:0 16px 8px}
+.sheet .st{display:flex;gap:12px;align-items:center;justify-content:center;padding:24px 8px 28px;text-align:center;color:var(--mut);font-size:15px}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--fill);border-top-color:var(--ac);animation:sp 1s linear infinite;flex:none}@keyframes sp{to{transform:rotate(1turn)}}
+.res{list-style:none;margin:0 0 12px;padding:0 0 0 16px;background:var(--card);border-radius:var(--r)}
+.res li{border-bottom:.5px solid var(--line);padding:10px 12px 10px 0}.res li:last-child{border:0}
+.res label{display:flex;gap:12px;align-items:center;cursor:pointer}.res input{width:22px;height:22px;accent-color:var(--ac);flex:none}
+.res .k{font-size:13px;color:var(--mut)}.res .v{font-weight:600;word-break:break-word}.res .w{font-size:13px;color:var(--warn)}
+.sheet .nt{font-size:13px;color:var(--mut);margin:0 4px 12px}
+.sheet .ft{display:flex;gap:10px;padding:10px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:.5px solid var(--line)}.sheet .ft button{flex:1}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(30,30,30,.92);color:#fff;padding:10px 16px;border-radius:20px;font-size:15px;z-index:20;max-width:90vw;text-align:center}
+@media(max-width:760px){dialog.sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:14px 14px 0 0;max-height:88vh}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -110,6 +130,8 @@ button.ghost{background:var(--tint);color:var(--ac)}button.ghost:hover{backgroun
 <div class="bar" aria-hidden="true"><i id="prog"></i></div></header>
 <div class="box warn" id="nosave" hidden style="margin:12px 16px 0"><p>Trình duyệt này không tự lưu được. Hãy khai xong và gửi file trong một lần, đừng đóng trang giữa chừng.</p></div>
 <div class="box warn" id="inapp" hidden style="margin:12px 16px 0"><p><b>Bạn đang mở trong Zalo/Facebook.</b> Trình duyệt trong ứng dụng này có thể không tải hoặc gửi được file.</p><p>Hãy bấm nút <b>⋯</b> ở góc trên và chọn <b>Mở bằng trình duyệt</b> (Safari hoặc Chrome) trước khi khai.</p></div>
+<input type="file" id="scanFile" accept="image/*" hidden>
+<dialog class="sheet" id="sheet"><div class="in" id="sheetIn"></div></dialog>
 <div class="wrap"><nav aria-label="Các phần"><ol id="nav"></ol><select id="jump" aria-label="Chuyển đến phần"></select></nav><main id="main"></main></div>
 <script>
 /*JS*/
@@ -130,11 +152,59 @@ button.ghost{background:var(--tint);color:var(--ac)}button.ghost:hover{backgroun
     $('prog').style.width = Math.round(100 * cur / END) + '%';
     $('jump').replaceChildren(...items.map((s, i) => h('option', { value: i, selected: i === cur }, `${i + 1}/${items.length}. ${s.vi}${state(s)[0] ? ' – ' + state(s)[0].toLowerCase() : ''}`)));
   }
+  // ----- Điền nhanh từ ảnh căn cước / hộ chiếu -----
+  const SCAN = ['start', 'personal', 'nat', 'contact', 'ppt'];
+  let scanKind = 'cccd';
+  const scanCard = () => h('section', { class: 'scan', 'aria-label': 'Điền nhanh từ giấy tờ' },
+    h('b', {}, 'Điền nhanh từ giấy tờ'),
+    h('p', {}, 'Chụp hoặc chọn ảnh, form tự điền họ tên, ngày sinh, số giấy tờ… Ảnh chỉ được đọc trên máy của bạn, không gửi đi đâu.'),
+    h('div', { class: 'btns' },
+      h('button', { type: 'button', class: 'ghost', onclick: () => pick('cccd') }, 'Căn cước (mặt có mã QR)'),
+      h('button', { type: 'button', class: 'ghost', onclick: () => pick('passport') }, 'Hộ chiếu (trang có ảnh)')));
+  const pick = k => { scanKind = k; $('scanFile').click(); };
+  const sheet = (title, ...kids) => { $('sheetIn').replaceChildren(h('header', {}, title), ...kids); if (!$('sheet').open) $('sheet').showModal(); };
+  const closeSheet = () => $('sheet').open && $('sheet').close();
+  const toast = t => { const e = h('div', { class: 'toast', role: 'status' }, t); document.body.append(e); setTimeout(() => e.remove(), 3500); };
+  const show = (k, v) => { const f = DS.FIELD[k]; return f.t === 'date' ? DS.showDate(v) : (f.opts || f.t === 'country') ? DS.optText(f, v) : String(v); };
+  const same = (a, b) => DS.fold(a) === DS.fold(b);
+  const NOTE = {
+    cccd: 'Mã QR không có nơi sinh và số điện thoại, bạn tự điền các ô đó.',
+    passport: 'Dòng mã không có ngày cấp và nơi cấp hộ chiếu, bạn tự điền ở phần Hộ chiếu.',
+  };
+  $('scanFile').onchange = async e => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    const title = scanKind === 'cccd' ? 'Đọc căn cước' : 'Đọc hộ chiếu';
+    const st = h('span', {}, 'Đang mở ảnh…');
+    sheet(title, h('div', { class: 'bd' }, h('div', { class: 'st', role: 'status' }, h('span', { class: 'spin', 'aria-hidden': 'true' }), st)));
+    let r;
+    try { r = await DS.scanDoc(file, scanKind, t => { st.textContent = t; }); }
+    catch (x) {
+      return sheet(title, h('div', { class: 'bd' }, h('div', { class: 'box err' }, h('p', {}, x.message))),
+        h('div', { class: 'ft' }, h('button', { type: 'button', class: 'ghost', onclick: closeSheet }, 'Đóng'), h('button', { type: 'button', onclick: () => { closeSheet(); pick(scanKind); } }, 'Chọn ảnh khác')));
+    }
+    const rows = Object.entries(r.f).filter(([k, v]) => v && DS.FIELD[k]).map(([k, v]) => {
+      const had = d[k] != null && d[k] !== '' && !same(d[k], v), bad = r.checks && r.checks[k] === false;
+      return { k, v, had, bad, on: !had && !bad };
+    });
+    const list = h('ul', { class: 'res' }, rows.map(x => h('li', {}, h('label', {},
+      h('input', { type: 'checkbox', checked: x.on, onchange: ev => { x.on = ev.target.checked; btn.textContent = label(); } }),
+      h('span', {}, h('div', { class: 'k' }, DS.FIELD[x.k].vi), h('div', { class: 'v' }, show(x.k, x.v)),
+        x.had && h('div', { class: 'w' }, 'Đang khai: ' + show(x.k, d[x.k])),
+        x.bad && h('div', { class: 'w' }, 'Có thể đọc sai, hãy so lại với giấy tờ'))))));
+    const label = () => { const n = rows.filter(x => x.on).length; return n ? `Điền ${n} mục` : 'Không điền gì'; };
+    const btn = h('button', { type: 'button', onclick: () => {
+      const n = rows.filter(x => x.on).map(x => { d[x.k] = x.v; return x; }).length;
+      closeSheet(); keep(); draw(); if (n) toast(`Đã điền ${n} mục. Hãy kiểm tra lại cho đúng giấy tờ.`);
+    } }, label());
+    sheet(title, h('div', { class: 'bd' }, h('p', { class: 'nt' }, 'Bỏ chọn mục nào bạn không muốn điền.'), list, h('p', { class: 'nt' }, NOTE[r.kind] || '')),
+      h('div', { class: 'ft' }, h('button', { type: 'button', class: 'ghost', onclick: closeSheet }, 'Hủy'), btn));
+  };
   function draw() {
     nav(); const m = $('main'); if (cur === END) return end(m);
     const s = DS.SECTIONS[cur], body = h('div'); m.replaceChildren(body);
     const ctx = { d, issues: [], save: st => { keep(); nav(); if (st) paint(); } };
-    const paint = () => { ctx.issues = seen.has(s.id) ? DS.check(d) : []; DS.renderSection(body, s, ctx); };
+    const card = SCAN.includes(s.id) && scanCard();
+    const paint = () => { ctx.issues = seen.has(s.id) ? DS.check(d) : []; DS.renderSection(body, s, ctx); if (card) body.querySelector('h2').after(card); };
     paint();
     m.append(h('div', { class: 'foot' }, cur > 0 && h('button', { type: 'button', class: 'ghost', onclick: () => go(cur - 1) }, 'Quay lại'), h('button', { type: 'button', onclick: () => go(cur + 1) }, 'Tiếp tục')));
   }

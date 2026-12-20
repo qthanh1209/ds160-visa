@@ -8,6 +8,8 @@ Form `khach-khai-ds160.html` dùng được trên cả điện thoại và máy 
 1. Gửi khách link **https://qthanh1209.github.io/ds160-visa/** (GitHub Pages, tự cập nhật mỗi khi đẩy mã mới lên nhánh `main`). Không gửi file HTML qua Zalo vì iPhone không chạy được file đính kèm kiểu này.
 2. Khách mở link bằng Safari hoặc Chrome. Nếu khách mở ngay trong Zalo/Facebook, form sẽ nhắc chuyển sang trình duyệt, vì trình duyệt trong ứng dụng thường không gửi được file.
 3. Khai từng phần. Form tự lưu trên máy của khách, tắt máy giữa chừng vẫn còn.
+   - **Điền nhanh từ giấy tờ:** ở đầu các phần thông tin cá nhân, quốc tịch, địa chỉ và hộ chiếu có nút chụp/chọn ảnh. Ảnh **mặt trước căn cước** (mã QR) điền số CCCD, họ tên, ngày sinh, giới tính, địa chỉ thường trú. Ảnh **trang có ảnh của hộ chiếu** (2 dòng mã `<<<` ở cuối trang) điền họ tên, số hộ chiếu, ngày sinh, ngày hết hạn, quốc tịch. Khách xem lại và bỏ chọn mục không muốn điền trước khi bấm Điền. Ngày cấp, nơi cấp hộ chiếu và nơi sinh không có trong mã, khách tự điền.
+   - Ảnh chỉ được đọc trong trình duyệt của khách, không tải lên đâu. Lần đầu đọc hộ chiếu, điện thoại tải bộ đọc chữ khoảng 8 MB (thư mục `vendor`), các lần sau dùng lại. Đọc hộ chiếu chỉ chạy khi mở bằng link web.
 4. Ở phần cuối, khách bấm **Gửi file** rồi chọn Zalo, Messenger hoặc Email để gửi thẳng file `DS160_HO_TEN.xlsx` cho bạn. Nút **Lưu về máy** để giữ một bản trên điện thoại.
 
 **Trên máy tính:** gửi file HTML hoặc link, khách mở bằng Chrome, Edge hoặc Safari, khai xong bấm **Tải file thông tin** và gửi lại file Excel.
