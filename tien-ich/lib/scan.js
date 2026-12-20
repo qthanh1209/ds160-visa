@@ -82,7 +82,7 @@
   };
   const tidy = l => l.toUpperCase().replace(/[«‹(\[{]/g, '<').replace(/\s/g, '').replace(/[^A-Z0-9<]/g, '');
   DS.parseMRZ = text => {
-    const ls = String(text || '').split(/\n/).map(tidy).filter(l => l.length >= 26 && (l.match(/</g) || []).length >= 2);
+    const ls = String(text || '').split(/\n/).map(tidy).filter(l => l.length >= 26 && ((l.match(/</g) || []).length >= 2 || /^P./.test(l)));
     const pad = (l, n) => (l + '<'.repeat(n)).slice(0, n);
     let best = null;
     for (let i = 0; i < ls.length; i++) {
@@ -90,7 +90,15 @@
       if (b && /^P/.test(a) && a.length >= 20 && b.length >= 36) {
         // Máy đọc hay gộp chuỗi <<<< liền nhau: bù lại phần số cá nhân cho đủ 44 ký tự
         const l2 = b.length >= 44 ? b.slice(0, 44) : b.slice(0, 28) + pad(b.slice(28, -2), 14) + b.slice(-2);
-        const r = td3(pad(a, 44), l2); if (!best || r.ok > best.ok) best = r;
+        // Máy đọc đôi khi đọc dấu < thành K/L/C/E. Nếu cuối dòng 1 (phần đệm) toàn các chữ đó thì đổi lại thành <
+        let l1 = a, guess = false; const tail = a.slice(-6);
+        if (a.length >= 30 && !tail.includes('<') && /^[KLCE]+$/.test(tail)) {
+          const run = a.match(/[KLCE]+$/)[0], cnt = {}; [...run].forEach(ch => { cnt[ch] = (cnt[ch] || 0) + 1; });
+          const set = new Set(Object.keys(cnt).filter(ch => cnt[ch] >= 2)); l1 = a.slice(0, 5) + [...a.slice(5)].map(ch => set.has(ch) ? '<' : ch).join(''); guess = true;
+        }
+        const r = td3(pad(l1, 44), l2);
+        if (guess) Object.assign(r.checks, { surname: false, given: false });
+        if (!best || r.ok > best.ok) best = r;
       } else if (b && c && /^[IAC]/.test(a) && a.length <= 34) {
         const r = td1(pad(a, 30), pad(b, 30), pad(c, 30)); if (!best || r.ok > best.ok) best = r;
       }
@@ -155,8 +163,9 @@
     for (const [box, rot] of plan) {
       progress(`Đang đọc dòng mã ở cuối trang hộ chiếu… (${++n}/${plan.length})`);
       const { data } = await w.recognize(draw(img, box, rot, 1500, true));
-      const r = DS.parseMRZ(data.text); if (r && (!best || r.ok > best.ok)) best = r;
-      if (best?.ok >= 3 || (best?.kind === 'cccd' && best.ok >= 2)) break;
+      const r = DS.parseMRZ(data.text), guessed = x => x.checks.surname === false;
+      if (r && (!best || r.ok > best.ok || (r.ok === best.ok && guessed(best) && !guessed(r)))) best = r;
+      if ((best?.ok >= 3 && !guessed(best)) || (best?.kind === 'cccd' && best.ok >= 2)) break;
     }
     return best;
   };
