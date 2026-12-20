@@ -94,7 +94,7 @@
         let l1 = a, guess = false; const tail = a.slice(-6);
         if (a.length >= 30 && !tail.includes('<') && /^[KLCE]+$/.test(tail)) {
           const run = a.match(/[KLCE]+$/)[0], cnt = {}; [...run].forEach(ch => { cnt[ch] = (cnt[ch] || 0) + 1; });
-          const set = new Set(Object.keys(cnt).filter(ch => cnt[ch] >= 2)); l1 = a.slice(0, 5) + [...a.slice(5)].map(ch => set.has(ch) ? '<' : ch).join(''); guess = true;
+          const set = new Set(Object.keys(cnt).filter(ch => cnt[ch] >= 2)); l1 = a.slice(0, 5) + [...a.slice(5)].map(ch => set.has(ch) ? '<' : ch).join('').replace(/([A-Z])<{3,}(?=[A-Z])/g, '$1<<'); guess = true;
         }
         const r = td3(pad(l1, 44), l2);
         if (guess) Object.assign(r.checks, { surname: false, given: false });
