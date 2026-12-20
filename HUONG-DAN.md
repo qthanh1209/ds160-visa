@@ -5,7 +5,7 @@
 Form `khach-khai-ds160.html` dùng được trên cả điện thoại và máy tính, giao diện kiểu iOS, tự chuyển sang nền tối nếu máy đang để chế độ tối.
 
 **Trên điện thoại (khuyên dùng):**
-1. Đặt file `khach-khai-ds160.html` lên một trang web có HTTPS (ví dụ Netlify Drop hoặc GitHub Pages, đều miễn phí) rồi gửi link cho khách. Không gửi file HTML qua Zalo vì iPhone không chạy được file đính kèm kiểu này.
+1. Gửi khách link **https://qthanh1209.github.io/ds160-visa/** (GitHub Pages, tự cập nhật mỗi khi đẩy mã mới lên nhánh `main`). Không gửi file HTML qua Zalo vì iPhone không chạy được file đính kèm kiểu này.
 2. Khách mở link bằng Safari hoặc Chrome. Nếu khách mở ngay trong Zalo/Facebook, form sẽ nhắc chuyển sang trình duyệt, vì trình duyệt trong ứng dụng thường không gửi được file.
 3. Khai từng phần. Form tự lưu trên máy của khách, tắt máy giữa chừng vẫn còn.
 4. Ở phần cuối, khách bấm **Gửi file** rồi chọn Zalo, Messenger hoặc Email để gửi thẳng file `DS160_HO_TEN.xlsx` cho bạn. Nút **Lưu về máy** để giữ một bản trên điện thoại.
