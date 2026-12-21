@@ -276,6 +276,15 @@ dialog.sheet{border-radius:18px}
   .subforms::-webkit-scrollbar{display:none}
   .subforms a,.subforms .soon{padding:9px 12px}
 }
+/* Khung rộng hết màn hình, bỏ chữ "Các phần" và dòng tên visa trên tiêu đề */
+body{background:var(--card)}
+.top{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.wrap{margin:0;border:0;border-radius:0;min-height:calc(100vh - 128px)}
+.wrap>nav::before{display:none}
+.wrap>nav{padding-top:20px}
+.eyebrow{display:none}
+.ptitle{padding:28px 56px 22px}
+@media(max-width:760px){.ptitle{padding:18px 16px 14px}.wrap>nav{padding-top:6px}}
 </style>
 </head>
 <body>
