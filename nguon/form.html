@@ -260,11 +260,20 @@ body{background:var(--card)}
 .ptitle{padding:18px 56px 14px}
 .ptitle h2{font-size:28px}
 @media(max-width:760px){.forms .fm>a.fmlink{min-height:46px;padding:0 12px;font-size:15px}.ptitle{padding:14px 16px 10px}.ptitle h2{font-size:24px}}
+/* Hàng loại visa chỉ hiện khi chạm vào tên nước */
+.subforms[hidden]{display:none}
+.forms .fm.open>button{color:var(--ink)}
+.forms .fm.open>button::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--ink)}
+.forms .fm.sel:not(.open)>button::after{opacity:.35}
+.subforms a,.subforms .soon{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 18px}
+.subforms b{font-weight:500;font-size:15px}.subforms span span,.subforms a span{font-size:12px;color:var(--mut);font-weight:400}
+.subforms a[aria-current] b{font-weight:600}
 </style>
 </head>
 <body>
 <header class="top"><h1 id="title">Khai thông tin DS-160</h1>
 <nav class="forms" id="forms" aria-label="Chọn nước"></nav>
+<nav class="subforms" id="subforms" aria-label="Loại visa" hidden></nav>
 <button class="ghost" id="more" type="button" aria-expanded="false" aria-controls="tools">Tùy chọn</button>
 <div class="tools" id="tools"><span class="saved" id="saved" role="status"></span>
 <button class="link" id="open" type="button">Mở file đã lưu</button><input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
@@ -445,13 +454,19 @@ body{background:var(--card)}
     ['Trung Quốc', [['china', 'Đơn COVA', 'Du lịch (L), công tác (M), thăm thân', 'khach-khai-trung-quoc.html']]],
     ['Hàn Quốc', [['korea', 'Visa ngắn hạn', 'Du lịch, thăm thân, công tác (C-3)', 'khach-khai-han-quoc.html']]],
   ];
-  // Thanh nước: bấm vào nước nào thì mở form của nước đó (loại đơn đầu tiên đang có).
-  $('forms').replaceChildren(...MENU.map(([c, items]) => {
-    const mine = items.some(x => x[0] === DS.FORM.id), go = items.find(x => x[3]);
-    return h('div', { class: 'fm' + (mine ? ' sel cur' : '') }, mine || !go
-      ? h('button', { type: 'button', 'aria-current': null }, c)
-      : h('a', { href: go[3], class: 'fmlink' }, c));
-  }));
+  // Thanh nước: chạm vào nước nào thì hàng dưới hiện các loại visa của nước đó; chạm lại hoặc bấm ra ngoài thì ẩn.
+  let open = -1;
+  const drawForms = () => {
+    $('forms').replaceChildren(...MENU.map(([c, items], i) => h('div', { class: 'fm' + (items.some(x => x[0] === DS.FORM.id) ? ' sel cur' : '') + (i === open ? ' open' : '') },
+      h('button', { type: 'button', 'aria-expanded': String(i === open), 'aria-controls': 'subforms', onclick: e => { e.stopPropagation(); open = open === i ? -1 : i; drawForms(); } }, c))));
+    const sub = $('subforms'); sub.hidden = open < 0;
+    sub.replaceChildren(...(open < 0 ? [] : MENU[open][1].map(([id, name, sub, href]) => href
+      ? h('a', { href, 'aria-current': id === DS.FORM.id ? 'page' : null }, h('b', {}, name), h('span', {}, sub))
+      : h('span', { class: 'soon' }, h('b', {}, name), h('span', {}, sub + ' · sắp có')))));
+  };
+  drawForms();
+  document.addEventListener('click', e => { if (open >= 0 && !$('subforms').contains(e.target)) { open = -1; drawForms(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && open >= 0) { open = -1; drawForms(); } });
   draw();
 })();
 </script>
