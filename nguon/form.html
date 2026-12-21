@@ -112,7 +112,8 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
 .spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--fill);border-top-color:var(--ac);animation:sp 1s linear infinite;flex:none}@keyframes sp{to{transform:rotate(1turn)}}
 .res{list-style:none;margin:0 0 12px;padding:0 0 0 16px;background:var(--card);border-radius:var(--r)}
 .res li{border-bottom:.5px solid var(--line);padding:10px 12px 10px 0}.res li:last-child{border:0}
-.res label{display:flex;gap:12px;align-items:center;cursor:pointer}.res input{width:22px;height:22px;accent-color:var(--ac);flex:none}
+.res .row1{display:flex;gap:12px;align-items:center}.res .body{flex:1;min-width:0}.res input[type=checkbox]{width:22px;height:22px;accent-color:var(--ac);flex:none}
+.res .ed{min-height:38px;padding:6px 10px;font-size:17px;font-weight:600;margin-top:4px;width:100%}.res select.ed{padding-right:30px}
 .res .k{font-size:13px;color:var(--mut)}.res .v{font-weight:600;word-break:break-word}.res .w{font-size:13px;color:var(--warn)}
 .sheet .nt{font-size:13px;color:var(--mut);margin:0 4px 12px}
 .sheet .ft{display:flex;gap:10px;padding:10px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:.5px solid var(--line)}.sheet .ft button{flex:1}
@@ -183,24 +184,35 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
     h('div', { class: 'ft' }, h('button', { type: 'button', class: 'ghost', onclick: closeSheet }, 'Đóng'), h('button', { type: 'button', onclick: () => { closeSheet(); again(); } }, 'Chọn file khác')));
   const review = (title, r) => {
     const rows = Object.entries(r.f).filter(([k, v]) => v && DS.FIELD[k]).map(([k, v]) => {
-      const had = d[k] != null && d[k] !== '' && !same(d[k], v), bad = r.checks && r.checks[k] === false;
-      return { k, v, had, bad, on: !had && !bad };
+      const had = d[k] != null && d[k] !== '' && !same(d[k], v), bad = r.checks && r.checks[k] === false, opt = r.optional?.[k];
+      return { k, v, had, bad, opt, on: !had && !bad && !opt };
     });
     const newPlaces = (r.places || []).filter(p => !(d.places || []).some(x => same(x.v, p)));
     if (newPlaces.length) rows.push({ k: 'places', v: newPlaces, on: true });
-    const label = () => { const n = rows.filter(x => x.on).length; return n ? `Điền ${n} mục` : 'Không điền gì'; };
-    const btn = h('button', { type: 'button', onclick: () => {
+    let btn; const label = () => { const n = rows.filter(x => x.on).length; return n ? `Điền ${n} mục` : 'Không điền gì'; };
+    btn = h('button', { type: 'button', onclick: () => {
       let n = 0;
       rows.filter(x => x.on).forEach(x => { n++; if (x.k === 'places') d.places = [...(d.places || []).filter(p => p.v), ...x.v.map(v => ({ v }))]; else d[x.k] = x.v; });
       closeSheet(); keep(); draw(); if (n) toast(`Đã điền ${n} mục. Hãy kiểm tra lại cho đúng giấy tờ.`);
     } }, label());
-    const list = h('ul', { class: 'res' }, rows.map(x => h('li', {}, h('label', {},
-      h('input', { type: 'checkbox', checked: x.on, onchange: ev => { x.on = ev.target.checked; btn.textContent = label(); } }),
-      h('span', {}, h('div', { class: 'k' }, x.k === 'places' ? 'Chuyến đi · Những nơi sẽ đến ở Mỹ (thêm vào)' : `${DS.SECTIONS.find(z => z.id === DS.FIELD[x.k].sec).vi} · ${DS.FIELD[x.k].vi}`), h('div', { class: 'v' }, show(x.k, x.v)),
+    // Ô sửa trực tiếp giá trị đọc được; sửa xong thì tự tích chọn
+    const editor = x => {
+      const set = v => { x.v = v; if (!x.on) { x.on = true; x.box.checked = true; btn.textContent = label(); } };
+      const f = DS.FIELD[x.k], base = { class: 'ed', 'aria-label': 'Sửa ' + (f?.vi || 'nơi sẽ đến') };
+      if (x.k === 'places') return h('input', { ...base, value: x.v.join(', '), oninput: e => set(e.target.value.split(',').map(t => t.trim().toUpperCase()).filter(Boolean)) });
+      if (f.t === 'date') return h('input', { ...base, type: 'date', value: DS.toDate(x.v) ? x.v : '', onchange: e => set(e.target.value) });
+      const opts = f.t === 'yn' ? [['Y', 'Có'], ['N', 'Không']] : f.t === 'country' ? DS.COUNTRIES : f.t === 'state' ? DS.STATES : f.opts;
+      if (opts) return h('select', { ...base, onchange: e => set(e.target.value) }, opts.map(([v, t]) => h('option', { value: v, selected: v === x.v }, t)));
+      return h('input', { ...base, value: x.v, autocapitalize: 'characters', oninput: e => set(e.target.value) });
+    };
+    const list = h('ul', { class: 'res' }, rows.map(x => h('li', {}, h('div', { class: 'row1' },
+      x.box = h('input', { type: 'checkbox', checked: x.on, 'aria-label': 'Điền mục này', onchange: ev => { x.on = ev.target.checked; btn.textContent = label(); } }),
+      h('div', { class: 'body' }, h('div', { class: 'k' }, x.k === 'places' ? 'Chuyến đi · Những nơi sẽ đến ở Mỹ (thêm vào)' : `${DS.SECTIONS.find(z => z.id === DS.FIELD[x.k].sec).vi} · ${DS.FIELD[x.k].vi}`), editor(x),
         x.had && h('div', { class: 'w' }, 'Đang khai: ' + show(x.k, d[x.k])),
-        x.bad && h('div', { class: 'w' }, 'Có thể đọc sai, hãy so lại với giấy tờ'))))));
+        x.bad && h('div', { class: 'w' }, 'Có thể đọc sai, hãy so lại với giấy tờ'),
+        x.opt && h('div', { class: 'w' }, 'Chỉ là gợi ý, tích nếu muốn dùng'))))));
     const segs = (r.segs || []).filter(s => s.from && s.to);
-    sheet(title, h('div', { class: 'bd' }, h('p', { class: 'nt' }, 'Bỏ chọn mục nào bạn không muốn điền.'), list,
+    sheet(title, h('div', { class: 'bd' }, h('p', { class: 'nt' }, 'Bỏ chọn mục nào bạn không muốn điền. Bấm vào ô để sửa nếu đọc sai.'), list,
       segs.length ? h('p', { class: 'nt' }, 'Các chặng bay đọc được: ' + segs.map(s => `${s.from}→${s.to}${s.flight ? ' ' + s.flight : ''}${s.dep ? ' ' + DS.showDate(s.dep) : ''}`).join('; ') + '.') : '',
       (r.notes || []).map(t => h('p', { class: 'nt' }, t)), h('p', { class: 'nt' }, NOTE[r.kind] || '')),
       h('div', { class: 'ft' }, h('button', { type: 'button', class: 'ghost', onclick: closeSheet }, 'Hủy'), btn));

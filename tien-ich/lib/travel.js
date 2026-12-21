@@ -116,8 +116,11 @@
   DS.parseHotel = text => {
     const lines = String(text || '').split(/\n/).map(s => DS.ascii(s).replace(/\s+/g, ' ').trim()).filter(Boolean);
     const t = fold(text), dt = DS.findDates(t), f = {};
-    const after = re => { const m = re.exec(t); if (!m) return ''; return dt.find(d => d.pos >= m.index && d.pos - m.index < 160)?.v || ''; };
-    const ci = after(/CHECK[- ]?IN|NHAN PHONG|ARRIVAL DATE|NGAY DEN/), co = after(/CHECK[- ]?OUT|TRA PHONG|DEPARTURE DATE|NGAY DI/);
+    const after = (re, skip) => { const m = re.exec(t); if (!m) return null; return dt.find(d => d.pos >= m.index && d.pos - m.index < 160 && d !== skip) || null; };
+    // "Check-in  Check-out" cùng một dòng, hai ngày ở dòng dưới: ngày đầu là nhận phòng, ngày sau là trả phòng
+    const ciD = after(/CHECK[- ]?IN|NHAN PHONG|ARRIVAL DATE|NGAY DEN/), coD = after(/CHECK[- ]?OUT|TRA PHONG|DEPARTURE DATE|NGAY DI/, ciD);
+    let ci = ciD?.v || '', co = coD?.v || '';
+    if (ci && co && co < ci) [ci, co] = [co, ci];
     // Địa chỉ Mỹ: "123 Main St, Los Angeles, CA 90012" (có thể nằm trên 2-3 dòng)
     const states = STATE().map(([c, n]) => `${c}|${n.replace(/ /g, '\\s')}`).join('|');
     const re = new RegExp(`(\\d{1,6}\\s[A-Z0-9.#'&/ -]{3,60}?),\\s*([A-Z.' -]{2,30}?),\\s*(${states})\\s*,?\\s*(\\d{5})(?:-\\d{4})?`, 'i');
@@ -125,14 +128,24 @@
     for (let i = 0; i < lines.length && !addr; i++) for (const n of [1, 2, 3]) {
       const m = re.exec(lines.slice(i, i + n).join(', ')); if (m) { addr = m; at = i; break; }
     }
+    // Không có ZIP: "155 East 50th Street, Midtown East, New York (NY)"
+    const re2 = new RegExp(`(\\d{1,6}\\s[A-Z0-9.#' -]{2,50}?\\b(?:STREET|ST|AVENUE|AVE|ROAD|RD|BOULEVARD|BLVD|DRIVE|DR|WAY|LANE|LN|PLACE|PL|COURT|CT|PARKWAY|PKWY|HIGHWAY|HWY|BROADWAY|SQUARE|SQ)\\b\\.?)\\s*,\\s*(?:([A-Z.' -]{2,30}?)\\s*,\\s*)?([A-Z.' -]{2,30}?)\\s*(?:\\(\\s*([A-Z]{2})\\s*\\)|,\\s*(${states})\\b)`, 'i');
+    for (let i = 0; i < lines.length && !addr; i++) {
+      const m = re2.exec(lines[i]); if (m && stateCode(m[4] || m[5])) { addr = [m[0], m[1], m[3], m[4] || m[5], '']; at = i; }
+    }
     if (addr) {
-      Object.assign(f, { stayAddr: addr[1].trim().toUpperCase(), stayCity: addr[2].trim().toUpperCase(), stayState: stateCode(addr[3]), stayZip: addr[4] });
-      Object.assign(f, { pocAddr: f.stayAddr, pocCity: f.stayCity, pocState: f.stayState, pocZip: f.stayZip, pocRel: 'O' });
+      Object.assign(f, { stayAddr: addr[1].trim().toUpperCase(), stayCity: addr[2].trim().toUpperCase(), stayState: stateCode(addr[3]) });
+      if (addr[4]) f.stayZip = addr[4];
+      Object.assign(f, { pocAddr: f.stayAddr, pocCity: f.stayCity, pocState: f.stayState, pocRel: 'O' }); if (f.stayZip) f.pocZip = f.stayZip;
     }
     // Tên khách sạn: dòng có chữ Hotel/Inn/..., ưu tiên dòng gần địa chỉ
     const cand = lines.map((l, i) => ({ l, i })).filter(x => HOTEL.test(x.l.toUpperCase()) && x.l.length <= 70 && !/BOOKING\.COM|AGODA|EXPEDIA|TRAVELOKA|HOTELS\.COM|TRIP\.COM|@|HTTP/i.test(x.l) && !/^\d/.test(x.l));
-    const name = cand.sort((a, b) => Math.abs((a.i - at) + .5) - Math.abs((b.i - at) + .5))[0]?.l
-      .replace(/^(HOTEL NAME|PROPERTY|KHACH SAN|TEN KHACH SAN|CHO NGHI)\s*:\s*/i, '');
+    const best = cand.sort((a, b) => Math.abs((a.i - at) + .5) - Math.abs((b.i - at) + .5))[0];
+    let name = best?.l.replace(/^(HOTEL NAME|PROPERTY|KHACH SAN|TEN KHACH SAN|CHO NGHI)\s*:\s*/i, '')
+      .replace(/^([^A-Za-z]+|[A-Za-z][^A-Za-z\s]+\s+)/, ''); // bỏ ký tự rác do logo, sao...
+    // Tên bị xuống dòng: "The Fifty Sonesta Hotel New" + "York"
+    const nx = best && lines[best.i + 1];
+    if (name && nx && /^[A-Z][a-z]+( [A-Z][a-z]+)?$/.test(nx)) name += ' ' + nx;
     if (name) f.pocOrg = name.toUpperCase().slice(0, 33).trim();
     const ph = (at >= 0 ? lines.slice(Math.max(0, at - 3), at + 6).join(' ') : lines.join(' ')).match(/(?:\+?1[\s.-]?)?\(?\b(\d{3})\)?[\s.-](\d{3})[\s.-](\d{4})\b/);
     if (ph) f.pocPhone = ph[1] + ph[2] + ph[3];
@@ -141,20 +154,20 @@
 
   // Gộp kết quả từ nhiều file: ngày theo vé máy bay, thiếu thì lấy ngày nhận/trả phòng
   DS.mergeTravel = results => {
-    const f = {}, places = [], notes = [];
+    const f = {}, places = [], notes = [], guess = {};
     const tk = results.filter(r => r.kind === 'ticket'), ht = results.filter(r => r.kind === 'hotel');
     tk.forEach(r => Object.entries(r.f).forEach(([k, v]) => { if (!f[k]) f[k] = v; }));
     ht.forEach(r => {
       Object.entries(r.f).forEach(([k, v]) => { if (!f[k]) f[k] = v; });
       if (!f.arrDate && r.checkIn) { f.arrDate = r.checkIn; f.plans = 'Y'; notes.push('Ngày đến lấy theo ngày nhận phòng.'); }
-      if (!f.depDate && r.checkOut) { f.depDate = r.checkOut; f.plans = 'Y'; notes.push('Ngày rời Mỹ lấy theo ngày trả phòng.'); }
+      if (!f.depDate && r.checkOut) { f.depDate = r.checkOut; f.plans = 'Y'; guess.depDate = true; notes.push('Chưa có vé chiều về nên ngày rời Mỹ chỉ là gợi ý theo ngày trả phòng, mặc định không chọn. Tích nếu bạn muốn dùng.'); }
     });
     if (tk.length && !f.arrDate) notes.push('Chưa thấy chặng bay vào Mỹ. Nếu vé chiều đi nằm ở file/ảnh khác, hãy chọn thêm file đó.');
     if (tk.length && !f.depDate) notes.push('Chưa thấy chặng bay rời Mỹ. Nếu vé chiều về nằm ở file/ảnh khác, hãy chọn thêm file đó.');
     if (f.plans === 'Y' && !f.arrCity && f.stayCity) { f.arrCity = f.stayCity; }
-    if (f.plans === 'Y' && !f.depCity && f.arrCity && f.depDate) f.depCity = f.arrCity;
+    if (f.plans === 'Y' && !f.depCity && f.arrCity && f.depDate) { f.depCity = f.arrCity; if (guess.depDate) guess.depCity = true; }
     results.forEach(r => r.places.forEach(p => { if (p && !places.includes(p)) places.push(p); }));
-    return { f, places, segs: tk.flatMap(r => r.segs), notes };
+    return { f, places, segs: tk.flatMap(r => r.segs), notes, optional: guess };
   };
 
   // Đoán loại giấy: vé máy bay hay đặt phòng
