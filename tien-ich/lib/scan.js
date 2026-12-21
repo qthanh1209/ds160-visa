@@ -27,7 +27,9 @@
       if (parts.length) f.homeAddr = parts.join(', ');
       f.homeCountry = 'VTNM';
     }
-    return { kind: 'cccd', f, issued: dates.length > 1 ? dmy(dates[dates.length - 1]) : '' };
+    const issued = dates.length > 1 ? dmy(dates[dates.length - 1]) : '';
+    if (issued) f.nidIssue = issued; // chỉ form nào có ô ngày cấp CCCD mới dùng
+    return { kind: 'cccd', f, issued };
   };
 
   // ---------- MRZ (ICAO 9303) ----------
