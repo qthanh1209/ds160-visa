@@ -134,6 +134,8 @@ button.ghost{background:var(--tint);color:var(--ac)}button.ghost:hover{backgroun
 /* Điền nhanh từ giấy tờ */
 .scan{background:var(--card);border-radius:var(--r);padding:14px 16px;margin:0 0 18px}
 .scan b{display:block;font-size:17px}.scan p{margin:2px 0 12px;font-size:13px;color:var(--mut)}
+.hotel-link{display:flex;align-items:center;gap:10px;margin:10px 0 6px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--tint,#007aff) 10%,transparent);font-size:14px;line-height:1.35}
+.hotel-link span{flex:1;color:var(--mut)}.hotel-link button{flex:none;min-height:36px;padding:6px 12px;font-size:14px}
 .scan .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.scan button{min-height:48px;font-size:15px;padding:8px 10px;line-height:1.25}
 dialog.sheet{border:0;padding:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(520px,100% - 24px);max-height:min(86vh,760px);box-shadow:0 20px 60px rgba(0,0,0,.3)}
 dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
@@ -1422,12 +1424,20 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     const title = 'Đọc vé máy bay / đặt phòng', p = busy(title);
     try { review(title, await DS.scanTravel(files, p)); } catch (x) { fail(title, x, pickTrip); }
   };
+  // Liên kết booking khách sạn ngay tại danh sách nơi đến và phần địa chỉ ở Mỹ
+  const hotelLink = (msg, btn) => h('div', { class: 'hotel-link' }, h('span', {}, msg), h('button', { type: 'button', class: 'ghost', onclick: pickTrip }, btn));
+  function hotelLinks(body) {
+    const pl = body.querySelector('#places_box');
+    if (pl) pl.append(hotelLink('Đã đặt khách sạn? Tải booking (tùy chọn) để tự thêm thành phố và địa chỉ nơi ở. Đi nhiều nơi thì chọn nhiều booking cùng lúc.', 'Tải booking'));
+    const ad = body.querySelector('#stayAddr_box');
+    if (ad && !pl && !d.stayAddr) ad.prepend(hotelLink('Chưa có địa chỉ? Lấy từ booking khách sạn (tùy chọn).', 'Tải booking'));
+  }
   function draw() {
     nav(); const m = $('main'); if (cur === END) return end(m);
     const s = DS.SECTIONS[cur], body = h('div'); m.replaceChildren(body);
     const ctx = { d, issues: [], save: st => { keep(); nav(); if (st) paint(); } };
     const card = SCAN.includes(s.id) && scanCard(s.id);
-    const paint = () => { ctx.issues = seen.has(s.id) ? DS.check(d) : []; DS.renderSection(body, s, ctx); if (card) body.querySelector('h2').after(card); };
+    const paint = () => { ctx.issues = seen.has(s.id) ? DS.check(d) : []; DS.renderSection(body, s, ctx); if (card) body.querySelector('h2').after(card); hotelLinks(body); };
     paint();
     m.append(h('div', { class: 'foot' }, cur > 0 && h('button', { type: 'button', class: 'ghost', onclick: () => go(cur - 1) }, 'Quay lại'), h('button', { type: 'button', onclick: () => go(cur + 1) }, 'Tiếp tục')));
   }
