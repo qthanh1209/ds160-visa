@@ -151,6 +151,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
 .res .k{font-size:13px;color:var(--mut)}.res .v{font-weight:600;word-break:break-word}.res .w{font-size:13px;color:var(--warn)}
 .sheet .grp{font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.02em;margin:14px 16px 6px}
 .sheet .nt{font-size:13px;color:var(--mut);margin:0 4px 12px}
+.sheet .hint2{font-size:12px;color:var(--mut);margin-top:4px}
 .sheet .ft{display:flex;gap:10px;padding:10px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:.5px solid var(--line)}.sheet .ft button{flex:1}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(30,30,30,.92);color:#fff;padding:10px 16px;border-radius:20px;font-size:15px;z-index:20;max-width:90vw;text-align:center}
 @media(max-width:760px){dialog.sheet{width:100%;max-width:none;margin:auto 0 0;border-radius:14px 14px 0 0;max-height:88vh}}
@@ -1382,22 +1383,26 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     const GROUP = k => /^arr/.test(k) ? 'Chuyến đi (đến Mỹ)' : /^dep/.test(k) ? 'Chuyến về (rời Mỹ)' : /^stay/.test(k) ? 'Nơi ở tại Mỹ' : /^poc/.test(k) ? 'Người liên hệ ở Mỹ' : k === 'plans' || k === 'places' ? 'Lịch trình' : '';
     const ORDER = ['plans', 'arrDate', 'arrCity', 'arrFlight', 'depDate', 'depCity', 'depFlight', 'places', 'stayAddr', 'stayCity', 'stayState', 'stayZip', 'pocOrg', 'pocRel', 'pocAddr', 'pocCity', 'pocState', 'pocZip', 'pocPhone'];
     const trip = r.kind === 'travel';
+    // Số hiệu chuyến bay: luôn có ô (tùy chọn) khi đã có ngày đến/rời Mỹ, để khách nhập nếu vé không ghi rõ
+    if (trip) [['arrDate', 'arrFlight'], ['depDate', 'depFlight']].forEach(([dk, fk]) => {
+      if (rows.some(x => x.k === dk) && !rows.some(x => x.k === fk)) rows.push({ k: fk, v: d[fk] || '', on: false, empty: true });
+    });
     if (trip) rows.sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k));
     let btn; const label = () => { const n = rows.filter(x => x.on).length; return n ? `Điền ${n} mục` : 'Không điền gì'; };
     btn = h('button', { type: 'button', onclick: () => {
       let n = 0;
-      rows.filter(x => x.on).forEach(x => { n++; if (x.k === 'places') d.places = [...(d.places || []).filter(p => p.v), ...x.v.map(v => ({ v }))]; else d[x.k] = x.v; });
+      rows.filter(x => x.on && (x.k === 'places' || String(x.v).trim())).forEach(x => { n++; if (x.k === 'places') d.places = [...(d.places || []).filter(p => p.v), ...x.v.map(v => ({ v }))]; else d[x.k] = x.v; });
       closeSheet(); keep(); draw(); if (n) toast(`Đã điền ${n} mục. Hãy kiểm tra lại cho đúng giấy tờ.`);
     } }, label());
     // Ô sửa trực tiếp giá trị đọc được; sửa xong thì tự tích chọn
     const editor = x => {
-      const set = v => { x.v = v; if (!x.on) { x.on = true; x.box.checked = true; btn.textContent = label(); } };
+      const set = v => { x.v = v; if (x.empty && !String(v).trim()) { x.on = false; x.box.checked = false; btn.textContent = label(); return; } if (!x.on) { x.on = true; x.box.checked = true; btn.textContent = label(); } };
       const f = DS.FIELD[x.k], base = { class: 'ed', 'aria-label': 'Sửa ' + (f?.vi || 'nơi sẽ đến') };
       if (x.k === 'places') return h('input', { ...base, value: x.v.join(', '), oninput: e => set(e.target.value.split(',').map(t => t.trim().toUpperCase()).filter(Boolean)) });
       if (f.t === 'date') return h('input', { ...base, type: 'date', value: DS.toDate(x.v) ? x.v : '', onchange: e => set(e.target.value) });
       const opts = f.t === 'yn' ? [['Y', 'Có'], ['N', 'Không']] : f.t === 'country' ? DS.COUNTRIES : f.t === 'state' ? DS.STATES : f.opts;
       if (opts) return h('select', { ...base, onchange: e => set(e.target.value) }, opts.map(([v, t]) => h('option', { value: v, selected: v === x.v }, t)));
-      return h('input', { ...base, value: x.v, autocapitalize: 'characters', oninput: e => set(e.target.value) });
+      return h('input', { ...base, value: x.v, autocapitalize: 'characters', placeholder: x.empty ? 'Nhập nếu có, VD: QR702' : null, oninput: e => { if (x.empty) e.target.value = e.target.value.toUpperCase().replace(/\s+/g, ''); set(e.target.value); } });
     };
     const groups = trip ? [...new Set(rows.map(x => GROUP(x.k)))] : [''];
     const KLAB = { arrDate: 'Ngày đến Mỹ', arrCity: 'Thành phố đến', arrFlight: 'Số hiệu chuyến bay', depDate: 'Ngày rời Mỹ', depCity: 'Thành phố rời Mỹ', depFlight: 'Số hiệu chuyến bay', places: 'Những nơi sẽ đến ở Mỹ (thêm vào)' };
@@ -1407,7 +1412,8 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
       h('div', { class: 'body' }, h('div', { class: 'k' }, klab(x)), editor(x),
         x.had && h('div', { class: 'w' }, 'Đang khai: ' + show(x.k, d[x.k])),
         x.bad && h('div', { class: 'w' }, 'Có thể đọc sai, hãy so lại với giấy tờ'),
-        x.opt && h('div', { class: 'w' }, 'Chỉ là gợi ý, tích nếu muốn dùng'))))))]));
+        x.opt && h('div', { class: 'w' }, 'Chỉ là gợi ý, tích nếu muốn dùng'),
+        x.empty && h('div', { class: 'hint2' }, 'Tùy chọn, nhập nếu biết số hiệu chuyến bay'))))))]));
     const segs = (r.segs || []).filter(s => s.from && s.to);
     sheet(title, h('div', { class: 'bd' }, h('p', { class: 'nt' }, 'Bỏ chọn mục nào bạn không muốn điền. Bấm vào ô để sửa nếu đọc sai.'), list,
       segs.length ? h('p', { class: 'nt' }, 'Các chặng bay đọc được: ' + segs.map(s => `${s.from}→${s.to}${s.flight ? ' ' + s.flight : ''}${s.dep ? ' ' + DS.showDate(s.dep) : ''}`).join('; ') + '.') : '',
