@@ -226,6 +226,31 @@ dialog.sheet{border-radius:0}
   #main>div>.field::after,#main>div>.list::after{left:16px;right:16px}
   dialog.sheet{border-radius:0}
 }
+/* ===== Tách khối (21/12): thanh chọn nước, menu, tiêu đề, phần điền là 4 khối riêng ===== */
+.top{background:var(--card);border-bottom:1px solid var(--line)}
+.wrap{max-width:1280px;gap:24px;padding:24px 32px 64px;grid-template-columns:280px minmax(0,1fr)}
+nav{background:var(--card);padding:20px 16px 20px 12px;align-self:start;position:sticky;top:96px}
+nav ol{position:static}
+#main{max-width:none}
+.ptitle{background:var(--card);padding:28px 36px 30px;margin-bottom:24px}
+.ptitle h2{margin:0}
+.pfill{background:var(--card);padding:32px 36px 36px}
+.pfill>div{max-width:760px}
+.pfill>div>.field,.pfill>div>.list{background:none;border:1px solid var(--line);border-bottom:0;padding:16px 20px;margin:0;position:relative;max-width:none}
+.pfill>div>:is(.field,.list):not(:has(+:is(.field,.list))){border-bottom:1px solid var(--line);margin-bottom:24px}
+.pfill .scan{background:var(--fill);margin-bottom:24px}
+.pfill .scan button.ghost{background:var(--card)}
+.pfill .note{background:var(--fill)}
+.pfill .foot{max-width:760px;margin-top:8px}
+@media(max-width:760px){
+  .wrap{padding:12px 12px 0;display:block}
+  nav{position:static;background:var(--card);padding:6px 10px;margin-bottom:12px}
+  #jump{margin:0}
+  .ptitle{padding:18px 16px 20px;margin-bottom:12px}
+  .pfill{padding:16px 16px 0}
+  .pfill>div>.field,.pfill>div>.list{padding:14px 14px}
+  .pfill .foot{margin:12px -16px 0;max-width:none}
+}
 </style>
 </head>
 <body>
@@ -1533,23 +1558,24 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   }
   function draw() {
     nav(); const m = $('main'); if (cur === END) return end(m);
-    const s = DS.SECTIONS[cur], body = h('div'); m.replaceChildren(body);
+    // Hai khối: tiêu đề (tp) và phần điền (fill = câu hỏi + nút chuyển trang)
+    const s = DS.SECTIONS[cur], body = h('div'), tp = h('div', { class: 'ptitle' }), fill = h('div', { class: 'pfill' }, body); m.replaceChildren(tp, fill);
     const ctx = { d, issues: [], save: st => { keep(); nav(); if (st) paint(); } };
     const card = SCAN.includes(s.id) && scanCard(s.id);
-    const paint = () => { ctx.issues = seen.has(s.id) ? DS.check(d) : []; DS.renderSection(body, s, ctx); body.querySelector('h2').before(h('div', { class: 'eyebrow' }, DS.FORM.title)); if (card) body.querySelector('h2').after(card); hotelLinks(body); };
+    const paint = () => { ctx.issues = seen.has(s.id) ? DS.check(d) : []; DS.renderSection(body, s, ctx); tp.replaceChildren(h('div', { class: 'eyebrow' }, DS.FORM.title), body.querySelector('h2')); if (card) body.prepend(card); hotelLinks(body); };
     paint();
-    m.append(h('div', { class: 'foot' }, cur > 0 && h('button', { type: 'button', class: 'ghost', onclick: () => go(cur - 1) }, 'Quay lại'), h('button', { type: 'button', onclick: () => go(cur + 1) }, 'Tiếp tục')));
+    fill.append(h('div', { class: 'foot' }, cur > 0 && h('button', { type: 'button', class: 'ghost', onclick: () => go(cur - 1) }, 'Quay lại'), h('button', { type: 'button', onclick: () => go(cur + 1) }, 'Tiếp tục')));
   }
   function end(m) {
     DS.SECTIONS.forEach(s => seen.add(s.id)); nav(); const all = DS.check(d), e = all.filter(x => x.lvl === 'err'), w = all.filter(x => x.lvl === 'warn');
     const line = x => h('li', {}, h('span', {}, x.msg), h('button', { type: 'button', class: 'link', onclick: () => { go(DS.SECTIONS.findIndex(s => s.id === x.sec)); const b = $([x.k, x.sub ? x.i : null, x.sub].filter(y => y != null).join('_') + '_box'); b?.scrollIntoView({ block: 'center' }); b?.querySelector('input,select,textarea')?.focus({ preventScroll: true }); } }, 'Sửa'));
-    m.replaceChildren(h('h2', { tabIndex: -1 }, 'Xem lại và gửi'),
+    m.replaceChildren(h('div', { class: 'ptitle' }, h('div', { class: 'eyebrow' }, DS.FORM.title), h('h2', { tabIndex: -1 }, 'Xem lại và gửi')), h('div', { class: 'pfill' },
       h('div', { class: 'box ' + (e.length ? 'err' : 'ok') }, h('p', {}, e.length ? `Còn ${e.length} câu chưa trả lời hoặc chưa đúng.` : 'Đã trả lời đủ các câu bắt buộc.')),
       e.length ? h('ul', { class: 'todo' }, e.map(line)) : '', w.length ? h('h3', {}, 'Nên kiểm tra lại') : '', w.length ? h('ul', { class: 'todo' }, w.map(line)) : '',
       h('ol', { class: 'send' }, canShare ? h('li', {}, 'Bấm “Gửi file”, chọn Zalo, Messenger hoặc Email, rồi gửi cho người làm hồ sơ của bạn.') : [h('li', {}, 'Tải file thông tin về máy.'), h('li', {}, 'Gửi file đó cho người làm hồ sơ của bạn.')], h('li', {}, 'Nếu dùng máy chung, bấm “Xóa hết dữ liệu” trong mục Tùy chọn sau khi gửi.')),
       h('div', { class: 'foot end' }, h('button', { type: 'button', class: 'ghost', onclick: () => go(END - 1) }, 'Quay lại'),
         canShare && h('button', { type: 'button', class: 'ghost', onclick: save }, 'Lưu về máy'),
-        h('button', { type: 'button', onclick: canShare ? share : save }, canShare ? (e.length ? 'Gửi file (chưa đủ)' : 'Gửi file') : (e.length ? 'Tải file (chưa đủ)' : 'Tải file thông tin'))));
+        h('button', { type: 'button', onclick: canShare ? share : save }, canShare ? (e.length ? 'Gửi file (chưa đủ)' : 'Gửi file') : (e.length ? 'Tải file (chưa đủ)' : 'Tải file thông tin')))));
   }
   // Gửi thẳng file qua Zalo/Email bằng bảng chia sẻ của điện thoại; máy tính thì tải về như cũ
   const xfile = () => new File([DS.profileToXlsx(d)], DS.fileName(d), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
