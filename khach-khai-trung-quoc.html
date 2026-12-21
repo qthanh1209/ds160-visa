@@ -924,7 +924,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   const ALIAS = { VTNM: 'Việt Nam', USA: 'Mỹ', CBDA: 'Campuchia', THAI: 'Thái Lan', JPN: 'Nhật Bản', KOR: 'Hàn Quốc', CHIN: 'Trung Quốc', TWAN: 'Đài Loan', HNK: 'Hồng Kông', ASTL: 'Úc', FRAN: 'Pháp', GER: 'Đức', GRBR: 'Anh', ITLY: 'Ý', IND: 'Ấn Độ', RUS: 'Nga', LAOS: 'Lào', SPN: 'Tây Ban Nha', NETH: 'Hà Lan', SWTZ: 'Thụy Sĩ', TRKY: 'Thổ Nhĩ Kỳ' };
   let countryOpts;
   const options = f => {
-    if (f.t === 'country') return countryOpts ||= [...TOP.map(c => [c, ALIAS[c].toLocaleUpperCase('vi')]), ...DS.COUNTRIES.filter(c => !TOP.includes(c[0])).map(([c, n]) => [c, ALIAS[c] ? `${n} (${ALIAS[c]})` : n])];
+    if (f.t === 'country') return countryOpts ||= [...TOP.map(c => [c, { VTNM: 'VIETNAM', USA: 'USA' }[c]]), ...DS.COUNTRIES.filter(c => !TOP.includes(c[0])).map(([c, n]) => [c, ALIAS[c] ? `${n} (${ALIAS[c]})` : n])];
     return f.t === 'state' ? DS.STATES : f.opts;
   };
   // Bấm Enter / "Tiếp" trên bàn phím điện thoại thì sang ô kế tiếp thay vì không làm gì
