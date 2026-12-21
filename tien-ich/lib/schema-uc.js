@@ -146,7 +146,7 @@
   DS.SECTIONS.forEach(s => s.f.forEach(f => { DS.FIELD[f.k] = f; f.sec = s.id; }));
 
   DS.FORM = {
-    id: 'uc600', name: 'visa Úc', title: 'Khai thông tin visa Úc', heading: 'THÔNG TIN KHAI VISA ÚC (SUBCLASS 600)',
+    id: 'uc600', name: 'visa Úc', title: 'Visa Úc · Subclass 600', heading: 'THÔNG TIN KHAI VISA ÚC (SUBCLASS 600)',
     mark: 'AU600-JSON-v1', file: 'VisaUc', key: 'uc600-khach', share: 'Thông tin visa Úc',
     scan: { id: ['personal', 'ppt', 'contact'], trip: [], visa: [] }, trip: { arr: 'arrDate', dep: 'depDate', where: 'Úc' },
     check(d, add, D, now) {

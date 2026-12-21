@@ -11,7 +11,7 @@ $src = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'form.html'), $utf8)
 $css = [IO.File]::ReadAllText((Join-Path $lib 'ui.css'), $utf8)
 # Moi nuoc mot file: ten file, bo cau hoi, tieu de
 $kt = 'Khai th' + [char]0x00F4 + 'ng tin '   # 'Khai thong tin ' co dau, viet bang ma de PowerShell 5 doc dung
-foreach ($f in @(@('khach-khai-ds160.html', 'schema', ($kt + 'DS-160')), @('khach-khai-uc.html', 'schema-uc', ($kt + 'visa ' + [char]0x00DA + 'c')), @('khach-khai-anh.html', 'schema-uk', ($kt + 'visa Anh')))) {
+foreach ($f in @(@('khach-khai-ds160.html', 'schema', ('Visa M' + [char]0x1EF9 + ' ' + [char]0x00B7 + ' DS-160')), @('khach-khai-uc.html', 'schema-uc', ('Visa ' + [char]0x00DA + 'c ' + [char]0x00B7 + ' Subclass 600')), @('khach-khai-anh.html', 'schema-uk', ('Visa Anh ' + [char]0x00B7 + ' Standard Visitor')))) {
   $js = ''
   foreach ($n in 'codes', $f[1], 'core', 'xlsx', 'import-mau-cu', 'ui', 'travel', 'scan') { $js += [IO.File]::ReadAllText((Join-Path $lib "$n.js"), $utf8) + "`n" }
   $html = $src.Replace($kt + 'DS-160', $f[2]).Replace('/*FONTS*/', $fonts).Replace('/*CSS*/', $css).Replace('/*JS*/', $js)
