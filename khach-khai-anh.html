@@ -237,7 +237,9 @@ dialog.sheet{border-radius:18px}
 @media(max-width:760px){
   .top{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:56px;padding:0 8px 0 16px;flex-wrap:wrap;row-gap:0}
   .top h1{font-size:17px;margin-right:auto;min-height:52px}
-  .forms{order:3;flex:1 0 100%;margin:0 0 8px -6px;gap:2px}.fm{flex:0 0 auto}
+  .forms{order:3;flex:1 0 100%;margin:0 0 8px -6px;gap:2px;flex-wrap:wrap;min-width:0}.fm{flex:0 0 auto}
+  .forms .fm>button::before{display:none}
+  .forms{position:relative}.forms .fm{position:static}.forms .fmenu,.forms .fm:last-child .fmenu{left:6px;right:auto;top:100%}
   .forms .fm>button,.forms .fm.cur>button{width:auto;padding:7px 10px;justify-content:flex-start;font-size:15px}
   .wrap{margin:0;border:0;border-radius:0;display:block;min-height:0}
   .wrap>nav{border:0;border-bottom:1px solid var(--line);padding:6px 12px}.wrap>nav::before{display:none}
@@ -248,6 +250,8 @@ dialog.sheet{border-radius:18px}
   .pfill .foot{margin:12px -16px 0;max-width:none}
   dialog.sheet{border-radius:18px 18px 0 0}
 }
+.top h1,.top button{white-space:nowrap}
+@media(min-width:761px) and (max-width:1440px){.forms{margin-left:16px}.forms .fm>button::before{display:none}.forms .fm>button,.forms .fm.cur>button{padding:8px 10px}}
 </style>
 </head>
 <body>
@@ -647,7 +651,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   // rows: [{ a, b, s }], s là số thứ tự kiểu: 0 thường, 1 tiêu đề mục, 2 tiêu đề lớn
   const sheet = (rows, w) => `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="${w[0]}" customWidth="1"/><col min="2" max="2" width="${w[1]}" customWidth="1"/></cols><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${[['A', r.a], ['B', r.b]].filter(x => x[1] != null && x[1] !== '').map(([c, v]) => `<c r="${c}${i + 1}" s="${r.s || 0}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
 
-  const MARKS = ['DS160-JSON-v1', 'AU600-JSON-v1'];
+  const MARKS = ['DS160-JSON-v1', 'AU600-JSON-v1', 'UKVISIT-JSON-v1', 'SCHENGEN-JSON-v1', 'CHINA-JSON-v1', 'KOREA-JSON-v1'];
   const mark = () => DS.FORM?.mark || 'DS160-JSON-v1';
   DS.profileToXlsx = d => {
     const show = (f, o) => {
@@ -1595,6 +1599,9 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     ['Mỹ', [['ds160', 'DS-160', 'Du lịch, công tác, thăm thân (B1/B2)', 'khach-khai-ds160.html'], ['ds260', 'DS-260', 'Định cư', null]]],
     ['Úc', [['uc600', 'Subclass 600', 'Du lịch, thăm thân', 'khach-khai-uc.html']]],
     ['Anh', [['ukvisit', 'Standard Visitor', 'Du lịch, thăm thân, công tác ngắn', 'khach-khai-anh.html']]],
+    ['Schengen', [['schengen', 'Visa ngắn hạn', 'Pháp, Đức, Ý, Tây Ban Nha... (29 nước)', 'khach-khai-schengen.html']]],
+    ['Trung Quốc', [['china', 'Đơn COVA', 'Du lịch (L), công tác (M), thăm thân', 'khach-khai-trung-quoc.html']]],
+    ['Hàn Quốc', [['korea', 'Visa ngắn hạn', 'Du lịch, thăm thân, công tác (C-3)', 'khach-khai-han-quoc.html']]],
   ];
   const closeForms = () => document.querySelectorAll('#forms .fm.open').forEach(x => { x.classList.remove('open'); x.querySelector('button').setAttribute('aria-expanded', 'false'); });
   $('forms').replaceChildren(...MENU.map(([c, items]) => {
