@@ -221,11 +221,35 @@ dialog.sheet{border-radius:18px}
 }
 .top h1,.top button{white-space:nowrap}
 @media(min-width:761px) and (max-width:1440px){.forms{margin-left:16px}.forms .fm>button::before{display:none}.forms .fm>button,.forms .fm.cur>button{padding:8px 10px}}
+/* Thanh menu 2 hàng: nước ở trên, loại visa ở dưới */
+.top{flex-wrap:wrap}
+.forms{margin:0 auto;gap:0;align-self:stretch;padding:0;background:none}
+.forms .fm{display:flex}
+.forms .fm>button,.forms .fm.cur>button{position:relative;height:100%;min-height:68px;padding:0 16px;border-radius:0;background:none;box-shadow:none;color:var(--mut);font-weight:400;font-size:16px}
+.forms .fm>button::before{display:none}
+.forms .fm>button:hover{background:none;color:var(--ink)}
+.forms .fm.sel>button{color:var(--ink)}
+.forms .fm.sel>button::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--ink)}
+.subforms{order:10;flex:1 0 100%;display:flex;justify-content:center;flex-wrap:wrap;gap:4px;border-top:1px solid var(--line);margin:0 -24px;padding:6px 24px}
+.subforms a,.subforms .soon{padding:10px 18px;color:var(--mut);text-decoration:none;font-size:15px;border-radius:10px;white-space:nowrap}
+.subforms a:hover{color:var(--ink);background:var(--fill)}
+.subforms a[aria-current]{color:var(--ink);font-weight:600}
+.subforms .soon{opacity:.5;cursor:default}.subforms small{font-size:12px}
+@media(max-width:760px){
+  .forms{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -8px 0 -16px;padding:0 4px;min-width:0}
+  .forms::-webkit-scrollbar{display:none}
+  .forms .fm{flex:0 0 auto}
+  .forms .fm>button,.forms .fm.cur>button{min-height:46px;padding:0 12px;font-size:15px;width:auto}
+  .subforms{justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -8px 0 -16px;padding:4px 6px}
+  .subforms::-webkit-scrollbar{display:none}
+  .subforms a,.subforms .soon{padding:9px 12px}
+}
 </style>
 </head>
 <body>
 <header class="top"><h1 id="title">Khai thông tin DS-160</h1>
-<nav class="forms" id="forms" aria-label="Nước và loại đơn"></nav>
+<nav class="forms" id="forms" aria-label="Chọn nước"></nav>
+<nav class="subforms" id="subforms" aria-label="Loại visa"></nav>
 <button class="ghost" id="more" type="button" aria-expanded="false" aria-controls="tools">Tùy chọn</button>
 <div class="tools" id="tools"><span class="saved" id="saved" role="status"></span>
 <button class="link" id="open" type="button">Mở file đã lưu</button><input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
@@ -406,18 +430,16 @@ dialog.sheet{border-radius:18px}
     ['Trung Quốc', [['china', 'Đơn COVA', 'Du lịch (L), công tác (M), thăm thân', 'khach-khai-trung-quoc.html']]],
     ['Hàn Quốc', [['korea', 'Visa ngắn hạn', 'Du lịch, thăm thân, công tác (C-3)', 'khach-khai-han-quoc.html']]],
   ];
-  const closeForms = () => document.querySelectorAll('#forms .fm.open').forEach(x => { x.classList.remove('open'); x.querySelector('button').setAttribute('aria-expanded', 'false'); });
-  $('forms').replaceChildren(...MENU.map(([c, items]) => {
-    const mine = items.some(x => x[0] === DS.FORM.id);
-    const box = h('div', { class: 'fm' + (mine ? ' cur' : '') });
-    const btn = h('button', { type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: e => { e.stopPropagation(); const o = !box.classList.contains('open'); closeForms(); box.classList.toggle('open', o); btn.setAttribute('aria-expanded', o); } }, c, h('span', { class: 'chev', 'aria-hidden': 'true' }, '▾'));
-    box.append(btn, h('div', { class: 'fmenu', role: 'menu' }, items.map(([id, name, sub, href]) => href
-      ? h('a', { href, role: 'menuitem', 'aria-current': id === DS.FORM.id ? 'page' : null }, h('b', {}, name), h('span', {}, sub))
-      : h('span', { class: 'soon', role: 'menuitem', 'aria-disabled': 'true' }, h('b', {}, name), h('span', {}, sub + ' · sắp có')))));
-    return box;
-  }));
-  document.addEventListener('click', e => { if (!$('forms').contains(e.target)) closeForms(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeForms(); });
+  // Hàng trên: các nước. Chạm vào nước nào thì hàng dưới hiện các loại visa của nước đó.
+  let sel = Math.max(0, MENU.findIndex(([, items]) => items.some(x => x[0] === DS.FORM.id)));
+  const drawForms = () => {
+    $('forms').replaceChildren(...MENU.map(([c, items], i) => h('div', { class: 'fm' + (i === sel ? ' sel' : '') + (items.some(x => x[0] === DS.FORM.id) ? ' cur' : '') },
+      h('button', { type: 'button', 'aria-pressed': String(i === sel), onclick: () => { sel = i; drawForms(); } }, c))));
+    $('subforms').replaceChildren(...MENU[sel][1].map(([id, name, sub, href]) => href
+      ? h('a', { href, title: sub, 'aria-current': id === DS.FORM.id ? 'page' : null }, name)
+      : h('span', { class: 'soon', title: sub + ' · sắp có' }, name, h('small', {}, ' sắp có'))));
+  };
+  drawForms();
   draw();
 })();
 </script>
