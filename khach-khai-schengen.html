@@ -285,12 +285,18 @@ body{background:var(--card)}
 .eyebrow{display:none}
 .ptitle{padding:28px 56px 22px}
 @media(max-width:760px){.ptitle{padding:18px 16px 14px}.wrap>nav{padding-top:6px}}
+/* Bỏ hàng loại visa; tiêu đề phần thấp hơn */
+.forms .fm>a.fmlink{display:flex;align-items:center;min-height:68px;padding:0 16px;color:var(--mut);text-decoration:none;font-size:16px}
+.forms .fm>a.fmlink:hover{color:var(--ink)}
+.wrap{min-height:calc(100vh - 70px)}
+.ptitle{padding:18px 56px 14px}
+.ptitle h2{font-size:28px}
+@media(max-width:760px){.forms .fm>a.fmlink{min-height:46px;padding:0 12px;font-size:15px}.ptitle{padding:14px 16px 10px}.ptitle h2{font-size:24px}}
 </style>
 </head>
 <body>
 <header class="top"><h1 id="title">Visa Schengen · Ngắn hạn</h1>
 <nav class="forms" id="forms" aria-label="Chọn nước"></nav>
-<nav class="subforms" id="subforms" aria-label="Loại visa"></nav>
 <button class="ghost" id="more" type="button" aria-expanded="false" aria-controls="tools">Tùy chọn</button>
 <div class="tools" id="tools"><span class="saved" id="saved" role="status"></span>
 <button class="link" id="open" type="button">Mở file đã lưu</button><input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
@@ -1576,16 +1582,13 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     ['Trung Quốc', [['china', 'Đơn COVA', 'Du lịch (L), công tác (M), thăm thân', 'khach-khai-trung-quoc.html']]],
     ['Hàn Quốc', [['korea', 'Visa ngắn hạn', 'Du lịch, thăm thân, công tác (C-3)', 'khach-khai-han-quoc.html']]],
   ];
-  // Hàng trên: các nước. Chạm vào nước nào thì hàng dưới hiện các loại visa của nước đó.
-  let sel = Math.max(0, MENU.findIndex(([, items]) => items.some(x => x[0] === DS.FORM.id)));
-  const drawForms = () => {
-    $('forms').replaceChildren(...MENU.map(([c, items], i) => h('div', { class: 'fm' + (i === sel ? ' sel' : '') + (items.some(x => x[0] === DS.FORM.id) ? ' cur' : '') },
-      h('button', { type: 'button', 'aria-pressed': String(i === sel), onclick: () => { sel = i; drawForms(); } }, c))));
-    $('subforms').replaceChildren(...MENU[sel][1].map(([id, name, sub, href]) => href
-      ? h('a', { href, title: sub, 'aria-current': id === DS.FORM.id ? 'page' : null }, name)
-      : h('span', { class: 'soon', title: sub + ' · sắp có' }, name, h('small', {}, ' sắp có'))));
-  };
-  drawForms();
+  // Thanh nước: bấm vào nước nào thì mở form của nước đó (loại đơn đầu tiên đang có).
+  $('forms').replaceChildren(...MENU.map(([c, items]) => {
+    const mine = items.some(x => x[0] === DS.FORM.id), go = items.find(x => x[3]);
+    return h('div', { class: 'fm' + (mine ? ' sel cur' : '') }, mine || !go
+      ? h('button', { type: 'button', 'aria-current': null }, c)
+      : h('a', { href: go[3], class: 'fmlink' }, c));
+  }));
   draw();
 })();
 </script>
