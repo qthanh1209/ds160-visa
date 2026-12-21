@@ -136,7 +136,7 @@ button.ghost{background:var(--tint);color:var(--ac)}button.ghost:hover{backgroun
 .scan b{display:block;font-size:17px}.scan p{margin:2px 0 12px;font-size:13px;color:var(--mut)}
 .hotel-link{display:flex;align-items:center;gap:10px;margin:10px 0 6px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--tint,#007aff) 10%,transparent);font-size:14px;line-height:1.35}
 .hotel-link span{flex:1;color:var(--mut)}.hotel-link button{flex:none;min-height:36px;padding:6px 12px;font-size:14px}
-.scan .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.scan button{min-height:48px;font-size:15px;padding:8px 10px;line-height:1.25}
+.scan .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.scan .btns.one{grid-template-columns:1fr}.scan button{min-height:48px;font-size:15px;padding:8px 10px;line-height:1.25}
 dialog.sheet{border:0;padding:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(520px,100% - 24px);max-height:min(86vh,760px);box-shadow:0 20px 60px rgba(0,0,0,.3)}
 dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
 .sheet .in{display:flex;flex-direction:column;max-height:inherit}
@@ -168,6 +168,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
 <div class="box warn" id="nosave" hidden style="margin:12px 16px 0"><p>Trình duyệt này không tự lưu được. Hãy khai xong và gửi file trong một lần, đừng đóng trang giữa chừng.</p></div>
 <div class="box warn" id="inapp" hidden style="margin:12px 16px 0"><p><b>Bạn đang mở trong Zalo/Facebook.</b> Trình duyệt trong ứng dụng này có thể không tải hoặc gửi được file.</p><p>Hãy bấm nút <b>⋯</b> ở góc trên và chọn <b>Mở bằng trình duyệt</b> (Safari hoặc Chrome) trước khi khai.</p></div>
 <input type="file" id="scanFile" accept="image/*" hidden>
+<input type="file" id="visaFile" accept="image/*" hidden>
 <input type="file" id="tripFile" accept="application/pdf,.pdf,image/*" multiple hidden>
 <dialog class="sheet" id="sheet"><div class="in" id="sheetIn"></div></dialog>
 <div class="wrap"><nav aria-label="Các phần"><ol id="nav"></ol><select id="jump" aria-label="Chuyển đến phần"></select></nav><main id="main"></main></div>
@@ -1307,6 +1308,78 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     return { kind: 'travel', ...m };
   };
 
+  // ---------- Visa Mỹ cũ: ngày cấp, số visa (số đỏ), loại visa, nơi cấp ----------
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const visaDate = t => {
+    const m = /^([0-9OIL]{2})\s?([A-Z0-9]{3})\s?([0-9OIL]{4})$/.exec(t); if (!m) return '';
+    const n = x => x.replace(/O/g, '0').replace(/[IL]/g, '1');
+    const mon = MON.indexOf(m[2].replace(/0/g, 'O')) + 1; if (!mon) return '';
+    return DS.makeDate(n(m[3]), String(mon).padStart(2, '0'), n(m[1]));
+  };
+  DS.parseVisa = (text, cur = {}) => {
+    const T = DS.ascii(String(text || '')).toUpperCase();
+    const DRE = /\b[0-9OIL]{2}\s?(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s?[0-9OIL]{4}\b/g;
+    const dates = [...T.matchAll(DRE)].map(m => ({ i: m.index, v: visaDate(m[0]) })).filter(x => x.v);
+    const after = re => { const m = re.exec(T); if (!m) return ''; const x = dates.find(d => d.i >= m.index && d.i - m.index < 60); return x?.v || ''; };
+    // Dòng mã MRZ của visa (MRV): dòng 1 bắt đầu bằng V, dòng 2 có số hộ chiếu, ngày sinh, ngày hết hạn
+    const lines = T.split('\n').map(l => l.replace(/\s+/g, '').replace(/[«‹]/g, '<'));
+    let ppt = '', exp = '', dob = '', mrz = false;
+    for (const l of lines) {
+      const m = /([A-Z0-9<]{9})[0-9]([A-Z<]{3})([0-9]{6})[0-9]([MF<])([0-9]{6})/.exec(l);
+      if (m && l.length >= 28) { ppt = m[1].replace(/</g, ''); dob = m[3]; exp = m[5]; mrz = true; break; }
+    }
+    const yymmdd = (s, fut) => { if (!s) return ''; let y = +s.slice(0, 2); y += fut ? 2000 : (y > (new Date().getFullYear() % 100) ? 1900 : 2000); return DS.makeDate(String(y), s.slice(2, 4), s.slice(4)); };
+    const expD = yymmdd(exp, true), dobD = yymmdd(dob, false) || cur.dob || '';
+    const f = {}, checks = {};
+    // Ngày cấp: ưu tiên chữ "Issue Date"; nếu không có thì lấy ngày nằm giữa ngày sinh và ngày hết hạn
+    let issue = after(/ISSUE\s*DATE|DATE\s*OF\s*ISSUE/);
+    if (!issue) {
+      const exp2 = after(/EXPIRATION\s*DATE|EXPIRY/) || expD;
+      const c = [...new Set(dates.map(d => d.v))].filter(v => v !== dobD && v !== exp2 && (!exp2 || v < exp2)).sort();
+      if (c.length) { issue = c[c.length - 1]; checks.visaDate = false; }
+    }
+    if (issue) f.visaDate = issue;
+    // Số visa: số màu đỏ, 8 chữ số (mẫu mới có thể là 1 chữ cái + 7 số). Bỏ số hộ chiếu và số kiểm soát 14 số
+    const known = [ppt, cur.pptNum].filter(Boolean).map(x => x.toUpperCase());
+    const uniq = [...new Set([...T.matchAll(/(?<![A-Z0-9<])([A-Z]?\d{8}|[A-Z]\d{7})(?![A-Z0-9<])/g)].map(m => m[1]))].filter(x => !known.includes(x));
+    const pure = uniq.filter(x => /^\d{8}$/.test(x));
+    const num = pure.length ? pure[pure.length - 1] : uniq[uniq.length - 1];
+    if (num) { f.visaNum = num; if (uniq.length > 1) checks.visaNum = false; }
+    const optional = {};
+    // Loại visa: nếu là B1/B2 và lần này cũng xin B thì gợi ý "cùng loại"
+    const cls = /(?:TYPE\s*\/?\s*CLASS|CLASS)[^A-Z0-9]{0,12}(?:R\s+)?([A-Z]-?\d(?:\s?\/\s?[A-Z]-?\d)?)/.exec(T)?.[1]?.replace(/\s/g, '') || (/B-?1\s?\/\s?B-?2(?![0-9])/.test(T) ? 'B1/B2' : '');
+    if (cls && /^B/.test(cls) && /^B/.test(cur.purpose || 'B')) { f.sameType = 'Y'; optional.sameType = true; }
+    else if (cls) { f.sameType = 'N'; optional.sameType = true; }
+    const post = /HO\s*CHI\s*MINH|HANOI|HA\s*NOI/.exec(T)?.[0];
+    if (post) { f.sameCountry = 'Y'; optional.sameCountry = true; }
+    if (!f.visaDate && !f.visaNum) return null;
+    f.hadVisa = 'Y';
+    const notes = [];
+    if (cls) notes.push(`Loại visa đọc được: ${cls}${post ? ', cấp tại ' + (/MINH/.test(post) ? 'TP. Hồ Chí Minh' : 'Hà Nội') : ''}. "Cùng loại visa" và "cùng nước" chỉ là gợi ý, tích nếu đúng.`);
+    if (expD) notes.push(`Visa hết hạn ngày ${DS.showDate(expD)}.`);
+    if (!f.visaNum) notes.push('Không đọc được số visa màu đỏ. Bạn tự nhập nếu nhớ, hoặc để trống.');
+    return { kind: 'visa', f, checks, optional, notes, mrz };
+  };
+  DS.scanVisa = async (file, cur, progress = () => {}) => {
+    progress('Đang mở ảnh…');
+    const img = await DS.loadImage(file), w = await textOcr(progress);
+    const portrait = img.naturalHeight > img.naturalWidth * 1.1;
+    const plan = [[0, 2000], [0, 2600], [0, 1500], ...(portrait ? [[90, 2200], [270, 2200]] : [[180, 2200]])];
+    const score = x => x ? (x.f.visaDate ? 2 : 0) + (x.f.visaNum ? 1 : 0) - Object.keys(x.checks).length * .5 : -1;
+    let best = null;
+    for (const [i, [rot, wd]] of plan.entries()) {
+      progress(`Đang đọc chữ trên visa… (${i + 1}/${plan.length})`);
+      const r = DS.parseVisa((await w.recognize(draw(img, {}, rot, wd))).data.text, cur);
+      if (!r) continue;
+      if (score(r) > score(best)) { if (best) { for (const k in best.f) if (!(k in r.f)) { r.f[k] = best.f[k]; if (k in best.checks) r.checks[k] = best.checks[k]; if (best.optional[k]) r.optional[k] = true; } } best = r; }
+      else for (const k in r.f) if (!(k in best.f)) { best.f[k] = r.f[k]; if (k in r.checks) best.checks[k] = r.checks[k]; if (r.optional[k]) best.optional[k] = true; }
+      if (best.f.visaDate && best.f.visaNum && !Object.keys(best.checks).length) break;
+      if (i >= 2 && best.f.visaDate && best.f.visaNum) break;
+    }
+    if (!best) throw new Error('Không đọc được ngày cấp hay số visa. Hãy chụp thẳng trang visa Mỹ trong hộ chiếu, đủ sáng, không lóa, thấy rõ chữ "Issue Date".');
+    return best;
+  };
+
   // Đọc một ảnh giấy tờ. kind: 'cccd' | 'passport'
   DS.scanDoc = async (file, kind, progress = () => {}) => {
     progress('Đang mở ảnh…');
@@ -1346,7 +1419,8 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   }
   // ----- Điền nhanh từ giấy tờ, vé máy bay, đặt phòng -----
   const ID_SECS = ['start', 'personal', 'nat', 'contact', 'ppt'], TRIP_SECS = ['start', 'travel', 'usc'];
-  const SCAN = [...new Set([...ID_SECS, ...TRIP_SECS])];
+  const VISA_SECS = ['prev'];
+  const SCAN = [...new Set([...ID_SECS, ...TRIP_SECS, ...VISA_SECS])];
   let scanKind = 'cccd';
   const scanCard = id => h('section', { class: 'scan', 'aria-label': 'Điền nhanh' },
     h('b', {}, 'Điền nhanh từ giấy tờ'),
@@ -1356,7 +1430,9 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
       h('button', { type: 'button', class: 'ghost', onclick: () => pick('passport') }, 'Hộ chiếu (trang có ảnh)')),
     TRIP_SECS.includes(id) && h('div', { class: 'btns', style: ID_SECS.includes(id) ? 'margin-top:8px' : null },
       h('button', { type: 'button', class: 'ghost', onclick: () => pickTrip() }, 'Vé máy bay'),
-      h('button', { type: 'button', class: 'ghost', onclick: () => pickTrip() }, 'Booking khách sạn (nếu có)')));
+      h('button', { type: 'button', class: 'ghost', onclick: () => pickTrip() }, 'Booking khách sạn (nếu có)')),
+    VISA_SECS.includes(id) && h('div', { class: 'btns one' },
+      h('button', { type: 'button', class: 'ghost', onclick: () => $('visaFile').click() }, 'Visa Mỹ gần nhất (nếu đã từng có)')));
   const pick = k => { scanKind = k; $('scanFile').click(); };
   const pickTrip = () => $('tripFile').click();
   const sheet = (title, ...kids) => { $('sheetIn').replaceChildren(h('header', {}, title), ...kids); if (!$('sheet').open) $('sheet').showModal(); };
@@ -1367,6 +1443,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   const NOTE = {
     cccd: 'Mã QR không có nơi sinh và số điện thoại, bạn tự điền các ô đó.',
     passport: 'Dòng mã không có ngày cấp và nơi cấp hộ chiếu, bạn tự điền ở phần Hộ chiếu.',
+    visa: 'Ảnh chỉ đọc trên máy của bạn. Hãy so lại ngày cấp và số visa với visa thật.',
     travel: 'Khách sạn được điền làm nơi ở và người liên hệ ở Mỹ. Nếu bạn có người thân/bạn bè ở Mỹ, hãy sửa phần Người liên hệ.',
   };
   const busy = title => { const st = h('span', {}, 'Đang mở file…'); sheet(title, h('div', { class: 'bd' }, h('div', { class: 'st', role: 'status' }, h('span', { class: 'spin', 'aria-hidden': 'true' }), st))); return t => { st.textContent = t; }; };
@@ -1388,6 +1465,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
       if (rows.some(x => x.k === dk) && !rows.some(x => x.k === fk)) rows.push({ k: fk, v: d[fk] || '', on: false, empty: true });
     });
     if (trip) rows.sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k));
+    if (r.kind === 'visa') { const VO = ['hadVisa', 'visaDate', 'visaNum', 'sameType', 'sameCountry']; rows.sort((a, b) => VO.indexOf(a.k) - VO.indexOf(b.k)); }
     let btn; const label = () => { const n = rows.filter(x => x.on).length; return n ? `Điền ${n} mục` : 'Không điền gì'; };
     btn = h('button', { type: 'button', onclick: () => {
       let n = 0;
@@ -1424,6 +1502,11 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     const file = e.target.files[0]; e.target.value = ''; if (!file) return;
     const title = scanKind === 'cccd' ? 'Đọc căn cước' : 'Đọc hộ chiếu', p = busy(title);
     try { review(title, await DS.scanDoc(file, scanKind, p)); } catch (x) { fail(title, x, () => pick(scanKind)); }
+  };
+  $('visaFile').onchange = async e => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    const title = 'Đọc visa Mỹ cũ', p = busy(title);
+    try { review(title, await DS.scanVisa(file, d, p)); } catch (x) { fail(title, x, () => $('visaFile').click()); }
   };
   $('tripFile').onchange = async e => {
     const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;

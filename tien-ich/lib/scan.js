@@ -237,6 +237,78 @@
     return { kind: 'travel', ...m };
   };
 
+  // ---------- Visa Mỹ cũ: ngày cấp, số visa (số đỏ), loại visa, nơi cấp ----------
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const visaDate = t => {
+    const m = /^([0-9OIL]{2})\s?([A-Z0-9]{3})\s?([0-9OIL]{4})$/.exec(t); if (!m) return '';
+    const n = x => x.replace(/O/g, '0').replace(/[IL]/g, '1');
+    const mon = MON.indexOf(m[2].replace(/0/g, 'O')) + 1; if (!mon) return '';
+    return DS.makeDate(n(m[3]), String(mon).padStart(2, '0'), n(m[1]));
+  };
+  DS.parseVisa = (text, cur = {}) => {
+    const T = DS.ascii(String(text || '')).toUpperCase();
+    const DRE = /\b[0-9OIL]{2}\s?(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s?[0-9OIL]{4}\b/g;
+    const dates = [...T.matchAll(DRE)].map(m => ({ i: m.index, v: visaDate(m[0]) })).filter(x => x.v);
+    const after = re => { const m = re.exec(T); if (!m) return ''; const x = dates.find(d => d.i >= m.index && d.i - m.index < 60); return x?.v || ''; };
+    // Dòng mã MRZ của visa (MRV): dòng 1 bắt đầu bằng V, dòng 2 có số hộ chiếu, ngày sinh, ngày hết hạn
+    const lines = T.split('\n').map(l => l.replace(/\s+/g, '').replace(/[«‹]/g, '<'));
+    let ppt = '', exp = '', dob = '', mrz = false;
+    for (const l of lines) {
+      const m = /([A-Z0-9<]{9})[0-9]([A-Z<]{3})([0-9]{6})[0-9]([MF<])([0-9]{6})/.exec(l);
+      if (m && l.length >= 28) { ppt = m[1].replace(/</g, ''); dob = m[3]; exp = m[5]; mrz = true; break; }
+    }
+    const yymmdd = (s, fut) => { if (!s) return ''; let y = +s.slice(0, 2); y += fut ? 2000 : (y > (new Date().getFullYear() % 100) ? 1900 : 2000); return DS.makeDate(String(y), s.slice(2, 4), s.slice(4)); };
+    const expD = yymmdd(exp, true), dobD = yymmdd(dob, false) || cur.dob || '';
+    const f = {}, checks = {};
+    // Ngày cấp: ưu tiên chữ "Issue Date"; nếu không có thì lấy ngày nằm giữa ngày sinh và ngày hết hạn
+    let issue = after(/ISSUE\s*DATE|DATE\s*OF\s*ISSUE/);
+    if (!issue) {
+      const exp2 = after(/EXPIRATION\s*DATE|EXPIRY/) || expD;
+      const c = [...new Set(dates.map(d => d.v))].filter(v => v !== dobD && v !== exp2 && (!exp2 || v < exp2)).sort();
+      if (c.length) { issue = c[c.length - 1]; checks.visaDate = false; }
+    }
+    if (issue) f.visaDate = issue;
+    // Số visa: số màu đỏ, 8 chữ số (mẫu mới có thể là 1 chữ cái + 7 số). Bỏ số hộ chiếu và số kiểm soát 14 số
+    const known = [ppt, cur.pptNum].filter(Boolean).map(x => x.toUpperCase());
+    const uniq = [...new Set([...T.matchAll(/(?<![A-Z0-9<])([A-Z]?\d{8}|[A-Z]\d{7})(?![A-Z0-9<])/g)].map(m => m[1]))].filter(x => !known.includes(x));
+    const pure = uniq.filter(x => /^\d{8}$/.test(x));
+    const num = pure.length ? pure[pure.length - 1] : uniq[uniq.length - 1];
+    if (num) { f.visaNum = num; if (uniq.length > 1) checks.visaNum = false; }
+    const optional = {};
+    // Loại visa: nếu là B1/B2 và lần này cũng xin B thì gợi ý "cùng loại"
+    const cls = /(?:TYPE\s*\/?\s*CLASS|CLASS)[^A-Z0-9]{0,12}(?:R\s+)?([A-Z]-?\d(?:\s?\/\s?[A-Z]-?\d)?)/.exec(T)?.[1]?.replace(/\s/g, '') || (/B-?1\s?\/\s?B-?2(?![0-9])/.test(T) ? 'B1/B2' : '');
+    if (cls && /^B/.test(cls) && /^B/.test(cur.purpose || 'B')) { f.sameType = 'Y'; optional.sameType = true; }
+    else if (cls) { f.sameType = 'N'; optional.sameType = true; }
+    const post = /HO\s*CHI\s*MINH|HANOI|HA\s*NOI/.exec(T)?.[0];
+    if (post) { f.sameCountry = 'Y'; optional.sameCountry = true; }
+    if (!f.visaDate && !f.visaNum) return null;
+    f.hadVisa = 'Y';
+    const notes = [];
+    if (cls) notes.push(`Loại visa đọc được: ${cls}${post ? ', cấp tại ' + (/MINH/.test(post) ? 'TP. Hồ Chí Minh' : 'Hà Nội') : ''}. "Cùng loại visa" và "cùng nước" chỉ là gợi ý, tích nếu đúng.`);
+    if (expD) notes.push(`Visa hết hạn ngày ${DS.showDate(expD)}.`);
+    if (!f.visaNum) notes.push('Không đọc được số visa màu đỏ. Bạn tự nhập nếu nhớ, hoặc để trống.');
+    return { kind: 'visa', f, checks, optional, notes, mrz };
+  };
+  DS.scanVisa = async (file, cur, progress = () => {}) => {
+    progress('Đang mở ảnh…');
+    const img = await DS.loadImage(file), w = await textOcr(progress);
+    const portrait = img.naturalHeight > img.naturalWidth * 1.1;
+    const plan = [[0, 2000], [0, 2600], [0, 1500], ...(portrait ? [[90, 2200], [270, 2200]] : [[180, 2200]])];
+    const score = x => x ? (x.f.visaDate ? 2 : 0) + (x.f.visaNum ? 1 : 0) - Object.keys(x.checks).length * .5 : -1;
+    let best = null;
+    for (const [i, [rot, wd]] of plan.entries()) {
+      progress(`Đang đọc chữ trên visa… (${i + 1}/${plan.length})`);
+      const r = DS.parseVisa((await w.recognize(draw(img, {}, rot, wd))).data.text, cur);
+      if (!r) continue;
+      if (score(r) > score(best)) { if (best) { for (const k in best.f) if (!(k in r.f)) { r.f[k] = best.f[k]; if (k in best.checks) r.checks[k] = best.checks[k]; if (best.optional[k]) r.optional[k] = true; } } best = r; }
+      else for (const k in r.f) if (!(k in best.f)) { best.f[k] = r.f[k]; if (k in r.checks) best.checks[k] = r.checks[k]; if (r.optional[k]) best.optional[k] = true; }
+      if (best.f.visaDate && best.f.visaNum && !Object.keys(best.checks).length) break;
+      if (i >= 2 && best.f.visaDate && best.f.visaNum) break;
+    }
+    if (!best) throw new Error('Không đọc được ngày cấp hay số visa. Hãy chụp thẳng trang visa Mỹ trong hộ chiếu, đủ sáng, không lóa, thấy rõ chữ "Issue Date".');
+    return best;
+  };
+
   // Đọc một ảnh giấy tờ. kind: 'cccd' | 'passport'
   DS.scanDoc = async (file, kind, progress = () => {}) => {
     progress('Đang mở ảnh…');

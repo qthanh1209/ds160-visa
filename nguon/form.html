@@ -104,7 +104,7 @@ button.ghost{background:var(--tint);color:var(--ac)}button.ghost:hover{backgroun
 .scan b{display:block;font-size:17px}.scan p{margin:2px 0 12px;font-size:13px;color:var(--mut)}
 .hotel-link{display:flex;align-items:center;gap:10px;margin:10px 0 6px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--tint,#007aff) 10%,transparent);font-size:14px;line-height:1.35}
 .hotel-link span{flex:1;color:var(--mut)}.hotel-link button{flex:none;min-height:36px;padding:6px 12px;font-size:14px}
-.scan .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.scan button{min-height:48px;font-size:15px;padding:8px 10px;line-height:1.25}
+.scan .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.scan .btns.one{grid-template-columns:1fr}.scan button{min-height:48px;font-size:15px;padding:8px 10px;line-height:1.25}
 dialog.sheet{border:0;padding:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(520px,100% - 24px);max-height:min(86vh,760px);box-shadow:0 20px 60px rgba(0,0,0,.3)}
 dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
 .sheet .in{display:flex;flex-direction:column;max-height:inherit}
@@ -136,6 +136,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
 <div class="box warn" id="nosave" hidden style="margin:12px 16px 0"><p>Trình duyệt này không tự lưu được. Hãy khai xong và gửi file trong một lần, đừng đóng trang giữa chừng.</p></div>
 <div class="box warn" id="inapp" hidden style="margin:12px 16px 0"><p><b>Bạn đang mở trong Zalo/Facebook.</b> Trình duyệt trong ứng dụng này có thể không tải hoặc gửi được file.</p><p>Hãy bấm nút <b>⋯</b> ở góc trên và chọn <b>Mở bằng trình duyệt</b> (Safari hoặc Chrome) trước khi khai.</p></div>
 <input type="file" id="scanFile" accept="image/*" hidden>
+<input type="file" id="visaFile" accept="image/*" hidden>
 <input type="file" id="tripFile" accept="application/pdf,.pdf,image/*" multiple hidden>
 <dialog class="sheet" id="sheet"><div class="in" id="sheetIn"></div></dialog>
 <div class="wrap"><nav aria-label="Các phần"><ol id="nav"></ol><select id="jump" aria-label="Chuyển đến phần"></select></nav><main id="main"></main></div>
@@ -160,7 +161,8 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
   }
   // ----- Điền nhanh từ giấy tờ, vé máy bay, đặt phòng -----
   const ID_SECS = ['start', 'personal', 'nat', 'contact', 'ppt'], TRIP_SECS = ['start', 'travel', 'usc'];
-  const SCAN = [...new Set([...ID_SECS, ...TRIP_SECS])];
+  const VISA_SECS = ['prev'];
+  const SCAN = [...new Set([...ID_SECS, ...TRIP_SECS, ...VISA_SECS])];
   let scanKind = 'cccd';
   const scanCard = id => h('section', { class: 'scan', 'aria-label': 'Điền nhanh' },
     h('b', {}, 'Điền nhanh từ giấy tờ'),
@@ -170,7 +172,9 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
       h('button', { type: 'button', class: 'ghost', onclick: () => pick('passport') }, 'Hộ chiếu (trang có ảnh)')),
     TRIP_SECS.includes(id) && h('div', { class: 'btns', style: ID_SECS.includes(id) ? 'margin-top:8px' : null },
       h('button', { type: 'button', class: 'ghost', onclick: () => pickTrip() }, 'Vé máy bay'),
-      h('button', { type: 'button', class: 'ghost', onclick: () => pickTrip() }, 'Booking khách sạn (nếu có)')));
+      h('button', { type: 'button', class: 'ghost', onclick: () => pickTrip() }, 'Booking khách sạn (nếu có)')),
+    VISA_SECS.includes(id) && h('div', { class: 'btns one' },
+      h('button', { type: 'button', class: 'ghost', onclick: () => $('visaFile').click() }, 'Visa Mỹ gần nhất (nếu đã từng có)')));
   const pick = k => { scanKind = k; $('scanFile').click(); };
   const pickTrip = () => $('tripFile').click();
   const sheet = (title, ...kids) => { $('sheetIn').replaceChildren(h('header', {}, title), ...kids); if (!$('sheet').open) $('sheet').showModal(); };
@@ -181,6 +185,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
   const NOTE = {
     cccd: 'Mã QR không có nơi sinh và số điện thoại, bạn tự điền các ô đó.',
     passport: 'Dòng mã không có ngày cấp và nơi cấp hộ chiếu, bạn tự điền ở phần Hộ chiếu.',
+    visa: 'Ảnh chỉ đọc trên máy của bạn. Hãy so lại ngày cấp và số visa với visa thật.',
     travel: 'Khách sạn được điền làm nơi ở và người liên hệ ở Mỹ. Nếu bạn có người thân/bạn bè ở Mỹ, hãy sửa phần Người liên hệ.',
   };
   const busy = title => { const st = h('span', {}, 'Đang mở file…'); sheet(title, h('div', { class: 'bd' }, h('div', { class: 'st', role: 'status' }, h('span', { class: 'spin', 'aria-hidden': 'true' }), st))); return t => { st.textContent = t; }; };
@@ -202,6 +207,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
       if (rows.some(x => x.k === dk) && !rows.some(x => x.k === fk)) rows.push({ k: fk, v: d[fk] || '', on: false, empty: true });
     });
     if (trip) rows.sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k));
+    if (r.kind === 'visa') { const VO = ['hadVisa', 'visaDate', 'visaNum', 'sameType', 'sameCountry']; rows.sort((a, b) => VO.indexOf(a.k) - VO.indexOf(b.k)); }
     let btn; const label = () => { const n = rows.filter(x => x.on).length; return n ? `Điền ${n} mục` : 'Không điền gì'; };
     btn = h('button', { type: 'button', onclick: () => {
       let n = 0;
@@ -238,6 +244,11 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
     const file = e.target.files[0]; e.target.value = ''; if (!file) return;
     const title = scanKind === 'cccd' ? 'Đọc căn cước' : 'Đọc hộ chiếu', p = busy(title);
     try { review(title, await DS.scanDoc(file, scanKind, p)); } catch (x) { fail(title, x, () => pick(scanKind)); }
+  };
+  $('visaFile').onchange = async e => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    const title = 'Đọc visa Mỹ cũ', p = busy(title);
+    try { review(title, await DS.scanVisa(file, d, p)); } catch (x) { fail(title, x, () => $('visaFile').click()); }
   };
   $('tripFile').onchange = async e => {
     const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
