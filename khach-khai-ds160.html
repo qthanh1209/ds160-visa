@@ -147,6 +147,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
 .res .row1{display:flex;gap:12px;align-items:center}.res .body{flex:1;min-width:0}.res input[type=checkbox]{width:22px;height:22px;accent-color:var(--ac);flex:none}
 .res .ed{min-height:38px;padding:6px 10px;font-size:17px;font-weight:600;margin-top:4px;width:100%}.res select.ed{padding-right:30px}
 .res .k{font-size:13px;color:var(--mut)}.res .v{font-weight:600;word-break:break-word}.res .w{font-size:13px;color:var(--warn)}
+.sheet .grp{font-size:13px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.02em;margin:14px 16px 6px}
 .sheet .nt{font-size:13px;color:var(--mut);margin:0 4px 12px}
 .sheet .ft{display:flex;gap:10px;padding:10px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:.5px solid var(--line)}.sheet .ft button{flex:1}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(30,30,30,.92);color:#fff;padding:10px 16px;border-radius:20px;font-size:15px;z-index:20;max-width:90vw;text-align:center}
@@ -1375,6 +1376,11 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     });
     const newPlaces = (r.places || []).filter(p => !(d.places || []).some(x => same(x.v, p)));
     if (newPlaces.length) rows.push({ k: 'places', v: newPlaces, on: true });
+    // Vé/booking: xếp theo nhóm Chuyến đi (đến Mỹ) → Chuyến về (rời Mỹ) → Nơi ở → Người liên hệ
+    const GROUP = k => /^arr/.test(k) ? 'Chuyến đi (đến Mỹ)' : /^dep/.test(k) ? 'Chuyến về (rời Mỹ)' : /^stay/.test(k) ? 'Nơi ở tại Mỹ' : /^poc/.test(k) ? 'Người liên hệ ở Mỹ' : k === 'plans' || k === 'places' ? 'Lịch trình' : '';
+    const ORDER = ['plans', 'arrDate', 'arrCity', 'arrFlight', 'depDate', 'depCity', 'depFlight', 'places', 'stayAddr', 'stayCity', 'stayState', 'stayZip', 'pocOrg', 'pocRel', 'pocAddr', 'pocCity', 'pocState', 'pocZip', 'pocPhone'];
+    const trip = r.kind === 'travel';
+    if (trip) rows.sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k));
     let btn; const label = () => { const n = rows.filter(x => x.on).length; return n ? `Điền ${n} mục` : 'Không điền gì'; };
     btn = h('button', { type: 'button', onclick: () => {
       let n = 0;
@@ -1391,12 +1397,15 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
       if (opts) return h('select', { ...base, onchange: e => set(e.target.value) }, opts.map(([v, t]) => h('option', { value: v, selected: v === x.v }, t)));
       return h('input', { ...base, value: x.v, autocapitalize: 'characters', oninput: e => set(e.target.value) });
     };
-    const list = h('ul', { class: 'res' }, rows.map(x => h('li', {}, h('div', { class: 'row1' },
+    const groups = trip ? [...new Set(rows.map(x => GROUP(x.k)))] : [''];
+    const KLAB = { arrDate: 'Ngày đến Mỹ', arrCity: 'Thành phố đến', arrFlight: 'Số hiệu chuyến bay', depDate: 'Ngày rời Mỹ', depCity: 'Thành phố rời Mỹ', depFlight: 'Số hiệu chuyến bay', places: 'Những nơi sẽ đến ở Mỹ (thêm vào)' };
+    const klab = x => trip ? (KLAB[x.k] || DS.FIELD[x.k].vi) : `${DS.SECTIONS.find(z => z.id === DS.FIELD[x.k].sec).vi} · ${DS.FIELD[x.k].vi}`;
+    const list = h('div', {}, groups.flatMap(g => [g && h('div', { class: 'grp' }, g), h('ul', { class: 'res' }, rows.filter(x => !trip || GROUP(x.k) === g).map(x => h('li', {}, h('div', { class: 'row1' },
       x.box = h('input', { type: 'checkbox', checked: x.on, 'aria-label': 'Điền mục này', onchange: ev => { x.on = ev.target.checked; btn.textContent = label(); } }),
-      h('div', { class: 'body' }, h('div', { class: 'k' }, x.k === 'places' ? 'Chuyến đi · Những nơi sẽ đến ở Mỹ (thêm vào)' : `${DS.SECTIONS.find(z => z.id === DS.FIELD[x.k].sec).vi} · ${DS.FIELD[x.k].vi}`), editor(x),
+      h('div', { class: 'body' }, h('div', { class: 'k' }, klab(x)), editor(x),
         x.had && h('div', { class: 'w' }, 'Đang khai: ' + show(x.k, d[x.k])),
         x.bad && h('div', { class: 'w' }, 'Có thể đọc sai, hãy so lại với giấy tờ'),
-        x.opt && h('div', { class: 'w' }, 'Chỉ là gợi ý, tích nếu muốn dùng'))))));
+        x.opt && h('div', { class: 'w' }, 'Chỉ là gợi ý, tích nếu muốn dùng'))))))]));
     const segs = (r.segs || []).filter(s => s.from && s.to);
     sheet(title, h('div', { class: 'bd' }, h('p', { class: 'nt' }, 'Bỏ chọn mục nào bạn không muốn điền. Bấm vào ô để sửa nếu đọc sai.'), list,
       segs.length ? h('p', { class: 'nt' }, 'Các chặng bay đọc được: ' + segs.map(s => `${s.from}→${s.to}${s.flight ? ' ' + s.flight : ''}${s.dep ? ' ' + DS.showDate(s.dep) : ''}`).join('; ') + '.') : '',
