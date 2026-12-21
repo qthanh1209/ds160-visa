@@ -65,7 +65,7 @@
   // rows: [{ a, b, s }], s là số thứ tự kiểu: 0 thường, 1 tiêu đề mục, 2 tiêu đề lớn
   const sheet = (rows, w) => `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="${w[0]}" customWidth="1"/><col min="2" max="2" width="${w[1]}" customWidth="1"/></cols><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${[['A', r.a], ['B', r.b]].filter(x => x[1] != null && x[1] !== '').map(([c, v]) => `<c r="${c}${i + 1}" s="${r.s || 0}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
 
-  const MARKS = ['DS160-JSON-v1', 'AU600-JSON-v1', 'UKVISIT-JSON-v1', 'SCHENGEN-JSON-v1', 'CHINA-JSON-v1', 'KOREA-JSON-v1'];
+  const MARKS = ['DS160-JSON-v1', 'AU600-JSON-v1', 'UKVISIT-JSON-v1', 'SCHENGEN-JSON-v1', 'CHINA-JSON-v1', 'KOREA-JSON-v1', 'CANADA-JSON-v1', 'NZVISIT-JSON-v1'];
   const mark = () => DS.FORM?.mark || 'DS160-JSON-v1';
   DS.profileToXlsx = d => {
     const show = (f, o) => {

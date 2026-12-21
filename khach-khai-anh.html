@@ -329,6 +329,8 @@ footer.site{padding:36px max(24px,calc((100% - 1350px)/2))}
 .brand{font-family:'Montserrat',sans-serif;font-size:30px;font-weight:300;letter-spacing:0;line-height:1}.brand b{font-weight:700;margin-right:0}
 @media(max-width:760px){footer.site{padding:28px 16px 32px}.brand{font-size:22px}}
 footer.site{text-align:center}
+@media(min-width:761px) and (max-width:1440px){.forms .fm>button,.forms .fm.cur>button,.forms .fm>a.fmlink{padding:0 10px;font-size:15px}.top{padding:0 20px}}
+@media(min-width:761px) and (max-width:1180px){.top h1{font-size:15px}.top h1::before{width:36px;height:36px}}
 </style>
 </head>
 <body>
@@ -730,7 +732,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   // rows: [{ a, b, s }], s là số thứ tự kiểu: 0 thường, 1 tiêu đề mục, 2 tiêu đề lớn
   const sheet = (rows, w) => `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="${w[0]}" customWidth="1"/><col min="2" max="2" width="${w[1]}" customWidth="1"/></cols><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${[['A', r.a], ['B', r.b]].filter(x => x[1] != null && x[1] !== '').map(([c, v]) => `<c r="${c}${i + 1}" s="${r.s || 0}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
 
-  const MARKS = ['DS160-JSON-v1', 'AU600-JSON-v1', 'UKVISIT-JSON-v1', 'SCHENGEN-JSON-v1', 'CHINA-JSON-v1', 'KOREA-JSON-v1'];
+  const MARKS = ['DS160-JSON-v1', 'AU600-JSON-v1', 'UKVISIT-JSON-v1', 'SCHENGEN-JSON-v1', 'CHINA-JSON-v1', 'KOREA-JSON-v1', 'CANADA-JSON-v1', 'NZVISIT-JSON-v1'];
   const mark = () => DS.FORM?.mark || 'DS160-JSON-v1';
   DS.profileToXlsx = d => {
     const show = (f, o) => {
@@ -1676,7 +1678,9 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   // Thanh chọn nước: mỗi nước một nút, bấm xổ ra các loại đơn. Đơn chưa làm thì hiện "Sắp có".
   const MENU = [
     ['Mỹ', [['ds160', 'DS-160', 'Du lịch, công tác, thăm thân (B1/B2)', 'khach-khai-ds160.html'], ['ds260', 'DS-260', 'Định cư', null]]],
+    ['Canada', [['canada', 'Visa du lịch', 'Du lịch, thăm thân, công tác (IMM 5257)', 'khach-khai-canada.html']]],
     ['Úc', [['uc600', 'Subclass 600', 'Du lịch, thăm thân', 'khach-khai-uc.html']]],
+    ['New Zealand', [['nzvisit', 'Visitor Visa', 'Du lịch, thăm thân, công tác ngắn', 'khach-khai-new-zealand.html']]],
     ['Anh', [['ukvisit', 'Standard Visitor', 'Du lịch, thăm thân, công tác ngắn', 'khach-khai-anh.html']]],
     ['Schengen', [['schengen', 'Visa ngắn hạn', 'Pháp, Đức, Ý, Tây Ban Nha... (29 nước)', 'khach-khai-schengen.html']]],
     ['Trung Quốc', [['china', 'Đơn COVA', 'Du lịch (L), công tác (M), thăm thân', 'khach-khai-trung-quoc.html']]],
