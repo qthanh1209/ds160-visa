@@ -331,6 +331,15 @@ footer.site{padding:36px max(24px,calc((100% - 1350px)/2))}
 footer.site{text-align:center}
 @media(min-width:761px) and (max-width:1440px){.forms .fm>button,.forms .fm.cur>button,.forms .fm>a.fmlink{padding:0 10px;font-size:15px}.top{padding:0 20px}}
 @media(min-width:761px) and (max-width:1180px){.top h1{font-size:15px}.top h1::before{width:36px;height:36px}}
+/* Điện thoại: bỏ hiệu ứng nặng (làm mờ nền, đổ bóng, chuyển động) cho nhanh */
+@media(max-width:760px){
+  *,*::before,*::after{transition:none!important;animation-duration:0s!important;scroll-behavior:auto!important}
+  .spin{animation-duration:.8s!important}
+  .top,.foot,.pfill .foot,dialog.sheet::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .top,.foot,.pfill .foot{background:var(--card)!important}
+  *:not(dialog){box-shadow:none!important}
+  dialog.sheet{box-shadow:0 -1px 0 var(--line)!important}
+}
 </style>
 </head>
 <body>
@@ -925,7 +934,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   const ALIAS = { VTNM: 'Việt Nam', USA: 'Mỹ', CBDA: 'Campuchia', THAI: 'Thái Lan', JPN: 'Nhật Bản', KOR: 'Hàn Quốc', CHIN: 'Trung Quốc', TWAN: 'Đài Loan', HNK: 'Hồng Kông', ASTL: 'Úc', FRAN: 'Pháp', GER: 'Đức', GRBR: 'Anh', ITLY: 'Ý', IND: 'Ấn Độ', RUS: 'Nga', LAOS: 'Lào', SPN: 'Tây Ban Nha', NETH: 'Hà Lan', SWTZ: 'Thụy Sĩ', TRKY: 'Thổ Nhĩ Kỳ' };
   let countryOpts;
   const options = f => {
-    if (f.t === 'country') return countryOpts ||= [...TOP.map(c => [c, ALIAS[c]]), ...DS.COUNTRIES.filter(c => !TOP.includes(c[0])).map(([c, n]) => [c, ALIAS[c] ? `${n} (${ALIAS[c]})` : n])];
+    if (f.t === 'country') return countryOpts ||= [...TOP.map(c => [c, ALIAS[c].toLocaleUpperCase('vi')]), ...DS.COUNTRIES.filter(c => !TOP.includes(c[0])).map(([c, n]) => [c, ALIAS[c] ? `${n} (${ALIAS[c]})` : n])];
     return f.t === 'state' ? DS.STATES : f.opts;
   };
   // Bấm Enter / "Tiếp" trên bàn phím điện thoại thì sang ô kế tiếp thay vì không làm gì
@@ -1204,6 +1213,50 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     return { kind: 'cccd', f, issued };
   };
 
+
+  // Chữ in trên căn cước (khi không có / không đọc được mã QR). Đọc được cả thẻ CCCD cũ và thẻ căn cước mới (2024), mặt trước và mặt sau.
+  DS.parseCccdText = text => {
+    const raw = String(text || '').normalize('NFC');
+    const lines = raw.split(/\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const low = lines.map(l => DS.ascii(l).toLowerCase());
+    const after = l => (l.split(/[:：]/).slice(1).join(':') || '').trim();
+    // Giá trị của một nhãn: phần sau dấu ":" trên cùng dòng, nếu trống thì dòng kế tiếp
+    const field = (re, ok = v => v.length > 1) => {
+      for (let i = 0; i < lines.length; i++) if (re.test(low[i])) {
+        const v = after(lines[i]); if (ok(v)) return { v, i };
+        if (lines[i + 1] && ok(lines[i + 1]) && !/[:：]/.test(lines[i + 1])) return { v: lines[i + 1], i: i + 1 };
+      }
+      return null;
+    };
+    const DATE = /(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*((?:19|20)\d{2})/;
+    const dateOf = v => { const m = String(v || '').replace(/[Oo]/g, '0').match(DATE); return m ? DS.makeDate(m[3], m[2], m[1]) : ''; };
+    const dateField = re => { const r = field(re, v => DATE.test(v.replace(/[Oo]/g, '0'))); return r ? dateOf(r.v) : ''; };
+    const f = {}, warn = {};
+    // Số định danh: 12 chữ số (máy đọc hay nhầm O/D thành 0, I/l thành 1)
+    const num = raw.replace(/[OoDQ]/g, '0').replace(/[Il|]/g, '1').match(/(?<!\d)(\d[\d ]{10,14}\d)(?!\d)/g) || [];
+    const nid = num.map(x => x.replace(/ /g, '')).find(x => /^0\d{11}$/.test(x)) || num.map(x => x.replace(/ /g, '')).find(x => /^\d{12}$/.test(x));
+    if (nid) f.nid = nid;
+    const nm = field(/ho,? (chu dem )?va ten|full name/, v => /\p{Lu}{2}/u.test(v) && !/\d/.test(v));
+    if (nm) { const n = nm.v.replace(/[^\p{L} ]/gu, ' ').replace(/\s+/g, ' ').trim(); if (n.split(' ').length >= 2) { Object.assign(f, { native: n.toUpperCase() }, split(n)); warn.native = warn.surname = warn.given = true; } }
+    const dob = dateField(/ngay,? thang,? nam sinh|ngay sinh|date of birth/); if (dob) { f.dob = dob; warn.dob = true; }
+    const sexL = field(/gioi tinh|\bsex\b/, v => /\b(nam|nu|male|female)\b/i.test(DS.ascii(v)));
+    const sx = sexL ? DS.ascii(sexL.v).toLowerCase().match(/\b(nam|nu|male|female)\b/)[1] : (low.find(l => /gioi tinh|sex/.test(l) && /\b(nam|nu)\b/.test(l)) || '').match(/\b(nam|nu)\b/)?.[1];
+    if (sx) f.sex = /^(nam|male)$/.test(sx) ? 'M' : 'F';
+    if (low.some(l => /quoc tich|nationality/.test(l) && /viet ?nam/.test(l)) || nid) f.nat = 'VTNM';
+    const issue = dateField(/ngay,? thang,? nam cap|ngay cap|date of issue/); if (issue) f.nidIssue = issue;
+    const exp = dateField(/co gia tri den|ngay,? thang,? nam het han|het han|date of expiry/); if (exp) f.nidExp = exp;
+    // Nơi thường trú / nơi cư trú: có thể kéo dài 2 dòng
+    const res = field(/noi thuong tru|noi cu tru|place of residence/, v => /\p{L}{2}/u.test(v) && !DATE.test(v));
+    if (res) {
+      let a = res.v; const nx = lines[res.i + 1];
+      if (nx && !/[:：]/.test(nx) && !DATE.test(nx) && !/^[A-Z0-9<]{20,}$/.test(nx.replace(/\s/g, '')) && a !== nx && /,/.test(a + nx) && nx.length < 60) a += ', ' + nx;
+      const parts = a.split(',').map(x => x.trim()).filter(Boolean);
+      if (parts.length) { f.homeCity = city(parts.length > 1 ? parts.pop() : parts[0]); if (parts.length) f.homeAddr = parts.join(', '); f.homeCountry = 'VTNM'; warn.homeAddr = warn.homeCity = true; }
+    }
+    const n = Object.keys(f).length;
+    return n >= 2 && (f.nid || f.surname || f.homeAddr) ? { kind: 'cccd', f, ok: n, checks: {}, warn, issued: issue } : null;
+  };
+
   // ---------- MRZ (ICAO 9303) ----------
   const W = [7, 3, 1], val = c => c === '<' ? 0 : /\d/.test(c) ? +c : c.charCodeAt(0) - 55;
   const cd = s => String([...s].reduce((a, c, i) => a + val(c) * W[i % 3], 0) % 10);
@@ -1290,13 +1343,24 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
     const sx = x * iw, sy = y * ih, sw = cw * iw, sh = ch * ih, side = rot % 180 ? sh : sw, k = Math.min(width / side, 3);
     const c = document.createElement('canvas'), dw = Math.round(sw * k), dh = Math.round(sh * k);
-    [c.width, c.height] = rot % 180 ? [dh, dw] : [dw, dh];
+    if (rot % 90) { // góc nghiêng nhỏ (ảnh chụp lệch): nới khung cho vừa
+      const a = rot * Math.PI / 180, co = Math.abs(Math.cos(a)), si = Math.abs(Math.sin(a));
+      [c.width, c.height] = [Math.round(dw * co + dh * si), Math.round(dw * si + dh * co)];
+    } else [c.width, c.height] = rot % 180 ? [dh, dw] : [dw, dh];
     const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
     g.translate(c.width / 2, c.height / 2); g.rotate(rot * Math.PI / 180); g.drawImage(img, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
-    if (gray) { // xám + kéo giãn tương phản để chữ MRZ rõ hơn
+    if (gray) { // xám + kéo giãn tương phản để chữ MRZ rõ hơn (bỏ qua phần trống do xoay nghiêng)
       const d = g.getImageData(0, 0, c.width, c.height), p = d.data; let lo = 255, hi = 0;
-      for (let i = 0; i < p.length; i += 4) { const v = p[i] * .299 + p[i + 1] * .587 + p[i + 2] * .114; p[i] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
-      const r = 255 / Math.max(1, hi - lo); for (let i = 0; i < p.length; i += 4) { const v = (p[i] - lo) * r; p[i] = p[i + 1] = p[i + 2] = v; }
+      for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; const v = p[i] * .299 + p[i + 1] * .587 + p[i + 2] * .114; p[i] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+      const r = 255 / Math.max(1, hi - lo); for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; const v = (p[i] - lo) * r; p[i] = p[i + 1] = p[i + 2] = v; }
+      if (gray === 'bin') { // đen trắng theo ngưỡng Otsu: giúp ảnh thiếu sáng, lóa nhẹ
+        const hist = new Array(256).fill(0); let tot = 0; for (let i = 0; i < p.length; i += 4) if (p[i + 3]) { hist[p[i] | 0]++; tot++; }
+        let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+        let sb = 0, wb = 0, best = 0, th = 128;
+        for (let i = 0; i < 256; i++) { wb += hist[i]; if (!wb) continue; const wf = tot - wb; if (!wf) break; sb += i * hist[i]; const mb = sb / wb, mf = (sum - sb) / wf, v = wb * wf * (mb - mf) ** 2; if (v > best) { best = v; th = i; } }
+        for (let i = 0; i < p.length; i += 4) if (p[i + 3]) p[i] = p[i + 1] = p[i + 2] = p[i] > th ? 255 : 0;
+      }
+      for (let i = 0; i < p.length; i += 4) if (!p[i + 3]) { p[i] = p[i + 1] = p[i + 2] = 255; p[i + 3] = 255; }
       g.putImageData(d, 0, 0);
     }
     return c;
@@ -1332,11 +1396,14 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   };
   DS.readMRZ = async (img, progress = () => {}) => {
     const w = await ocr(progress); const portrait = img.naturalHeight > img.naturalWidth * 1.1;
-    const plan = [[{ y: .55, h: .45 }, 0], [{ y: .35, h: .65 }, 0], [{}, 0], ...(portrait ? [[{ x: .5, w: .5 }, 90], [{ w: .5 }, 270]] : []), [{ h: .45 }, 180]];
+    // Lượt đầu: ảnh xám ở các vùng hay có dòng mã; nếu chưa đọc được thì thử ảnh đen trắng, phóng to hơn
+    const plan = [[{ y: .55, h: .45 }, 0], [{ y: .35, h: .65 }, 0], [{}, 0], ...(portrait ? [[{ x: .5, w: .5 }, 90], [{ w: .5 }, 270]] : []), [{ h: .45 }, 180],
+      [{ y: .55, h: .45 }, 0, 'bin', 2000], [{ y: .3, h: .7 }, 0, 'bin', 1800], ...(portrait ? [[{ x: .45, w: .55 }, 90, 'bin', 1800], [{ w: .55 }, 270, 'bin', 1800]] : []), [{ y: .6, h: .4 }, 0, true, 2400], [{ h: .45 }, 180, 'bin', 1800],
+      ...[-4, 4, -8, 8].map(a => [{ y: .5, h: .5 }, a, 'bin', 1800])];
     let best = null, n = 0;
-    for (const [box, rot] of plan) {
-      progress(`Đang đọc dòng mã ở cuối trang hộ chiếu… (${++n}/${plan.length})`);
-      const { data } = await w.recognize(draw(img, box, rot, 1500, true));
+    for (const [box, rot, mode = true, wd = 1500] of plan) {
+      progress(`Đang đọc dòng mã ở cuối trang… (${++n}/${plan.length})`);
+      const { data } = await w.recognize(draw(img, box, rot, wd, mode));
       const r = DS.parseMRZ(data.text), guessed = x => x.checks.surname === false;
       if (r && (!best || r.ok > best.ok || (r.ok === best.ok && guessed(best) && !guessed(r)))) best = r;
       if ((best?.ok >= 3 && !guessed(best)) || (best?.kind === 'cccd' && best.ok >= 2)) break;
@@ -1489,13 +1556,29 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     const img = await DS.loadImage(file);
     if (kind === 'cccd') {
       progress('Đang tìm mã QR trên thẻ…');
-      const t = await DS.readQR(img); const r = t && DS.parseCccdQR(t);
-      if (r) return r;
-      if (t) throw new Error('Mã QR này không phải mã trên căn cước gắn chip.');
-      // Có thể khách chụp mặt sau: thử đọc dòng mã MRZ
-      const m = await DS.readMRZ(img, progress).catch(() => null);
-      if (m?.kind === 'cccd' && m.ok) return m;
-      throw new Error('Không thấy mã QR. Hãy chụp mặt trước thẻ, rõ nét, đủ sáng, mã QR ở góc trên bên phải không bị lóa.');
+      const t = await DS.readQR(img); const q = t && DS.parseCccdQR(t);
+      if (q) return q;
+      // Không có mã QR: đọc chữ in trên thẻ (mặt trước hoặc mặt sau), và dòng mã MRZ nếu là mặt sau
+      const w = await textOcr(progress); const portrait = img.naturalHeight > img.naturalWidth * 1.15;
+      let best = null, all = ''; const rots = portrait ? [90, 270, 0] : [0, 180];
+      for (const [i, rot] of rots.entries()) {
+        progress(`Đang đọc chữ trên thẻ… (${i + 1}/${rots.length})`);
+        const txt = (await w.recognize(draw(img, {}, rot, 2000, true))).data.text; all += txt;
+        const r = DS.parseCccdText(txt);
+        if (r && (!best || r.ok > best.ok)) best = r;
+        if (best && best.ok >= 4) break;
+      }
+      const back = /<{3,}|IDVNM|cu tru|residence|date of issue/i.test(DS.ascii(all));
+      const m = (!best || !best.f.surname || back) ? await DS.readMRZ(img, progress).catch(() => null) : null;
+      if (m?.kind === 'cccd' && m.ok) {
+        // Mặt sau: tên, ngày sinh, số định danh lấy từ dòng mã (có số kiểm tra) thì tin hơn chữ đọc được
+        if (!best) return m;
+        Object.assign(best.f, m.f); Object.keys(m.f).forEach(k => { if (m.checks[k] !== false) delete best.warn[k]; });
+        best.ok += m.ok;
+      }
+      if (best) return best;
+      if (t) throw new Error('Mã QR này không phải mã trên căn cước.');
+      throw new Error('Không đọc được chữ trên thẻ. Hãy chụp thẳng mặt trước (hoặc mặt sau) căn cước, đủ sáng, không lóa, chữ rõ nét, thẻ chiếm gần hết khung hình.');
     }
     const r = await DS.readMRZ(img, progress);
     if (!r || r.kind !== 'passport' || !r.ok) throw new Error('Không đọc được 2 dòng mã ở cuối trang hộ chiếu. Hãy chụp thẳng trang có ảnh, đủ sáng, không lóa, thấy rõ 2 dòng chữ có dấu <<<.');
@@ -1528,7 +1611,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     h('b', {}, 'Điền nhanh từ giấy tờ'),
     h('p', {}, 'Chụp hoặc chọn ảnh/PDF, form tự điền, bạn xem lại trước khi điền. File chỉ được đọc trên máy của bạn, không gửi đi đâu.'),
     ID_SECS.includes(id) && h('div', { class: 'btns' },
-      h('button', { type: 'button', class: 'ghost', onclick: () => pick('cccd') }, 'Căn cước (mặt có mã QR)'),
+      h('button', { type: 'button', class: 'ghost', onclick: () => pick('cccd') }, 'Căn cước (mặt trước hoặc sau)'),
       h('button', { type: 'button', class: 'ghost', onclick: () => pick('passport') }, 'Hộ chiếu (trang có ảnh)')),
     TRIP_SECS.includes(id) && h('div', { class: 'btns', style: ID_SECS.includes(id) ? 'margin-top:8px' : null },
       h('button', { type: 'button', class: 'ghost', onclick: () => pickTrip() }, 'Vé máy bay'),
@@ -1553,8 +1636,8 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     h('div', { class: 'ft' }, h('button', { type: 'button', class: 'ghost', onclick: closeSheet }, 'Đóng'), h('button', { type: 'button', onclick: () => { closeSheet(); again(); } }, 'Chọn file khác')));
   const review = (title, r) => {
     const rows = Object.entries(r.f).filter(([k, v]) => v && DS.FIELD[k]).map(([k, v]) => {
-      const had = d[k] != null && d[k] !== '' && !same(d[k], v), bad = r.checks && r.checks[k] === false, opt = r.optional?.[k];
-      return { k, v, had, bad, opt, on: !had && !bad && !opt };
+      const had = d[k] != null && d[k] !== '' && !same(d[k], v), unsure = r.checks && r.checks[k] === false, bad = unsure || !!r.warn?.[k], opt = r.optional?.[k];
+      return { k, v, had, bad, opt, on: !had && !unsure && !opt };
     });
     const newPlaces = (r.places || []).filter(p => !(d.places || []).some(x => same(x.v, p)));
     if (newPlaces.length) rows.push({ k: 'places', v: newPlaces, on: true });

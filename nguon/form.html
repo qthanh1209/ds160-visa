@@ -299,6 +299,15 @@ footer.site{padding:36px max(24px,calc((100% - 1350px)/2))}
 footer.site{text-align:center}
 @media(min-width:761px) and (max-width:1440px){.forms .fm>button,.forms .fm.cur>button,.forms .fm>a.fmlink{padding:0 10px;font-size:15px}.top{padding:0 20px}}
 @media(min-width:761px) and (max-width:1180px){.top h1{font-size:15px}.top h1::before{width:36px;height:36px}}
+/* Điện thoại: bỏ hiệu ứng nặng (làm mờ nền, đổ bóng, chuyển động) cho nhanh */
+@media(max-width:760px){
+  *,*::before,*::after{transition:none!important;animation-duration:0s!important;scroll-behavior:auto!important}
+  .spin{animation-duration:.8s!important}
+  .top,.foot,.pfill .foot,dialog.sheet::backdrop{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .top,.foot,.pfill .foot{background:var(--card)!important}
+  *:not(dialog){box-shadow:none!important}
+  dialog.sheet{box-shadow:0 -1px 0 var(--line)!important}
+}
 </style>
 </head>
 <body>
@@ -345,7 +354,7 @@ footer.site{text-align:center}
     h('b', {}, 'Điền nhanh từ giấy tờ'),
     h('p', {}, 'Chụp hoặc chọn ảnh/PDF, form tự điền, bạn xem lại trước khi điền. File chỉ được đọc trên máy của bạn, không gửi đi đâu.'),
     ID_SECS.includes(id) && h('div', { class: 'btns' },
-      h('button', { type: 'button', class: 'ghost', onclick: () => pick('cccd') }, 'Căn cước (mặt có mã QR)'),
+      h('button', { type: 'button', class: 'ghost', onclick: () => pick('cccd') }, 'Căn cước (mặt trước hoặc sau)'),
       h('button', { type: 'button', class: 'ghost', onclick: () => pick('passport') }, 'Hộ chiếu (trang có ảnh)')),
     TRIP_SECS.includes(id) && h('div', { class: 'btns', style: ID_SECS.includes(id) ? 'margin-top:8px' : null },
       h('button', { type: 'button', class: 'ghost', onclick: () => pickTrip() }, 'Vé máy bay'),
@@ -370,8 +379,8 @@ footer.site{text-align:center}
     h('div', { class: 'ft' }, h('button', { type: 'button', class: 'ghost', onclick: closeSheet }, 'Đóng'), h('button', { type: 'button', onclick: () => { closeSheet(); again(); } }, 'Chọn file khác')));
   const review = (title, r) => {
     const rows = Object.entries(r.f).filter(([k, v]) => v && DS.FIELD[k]).map(([k, v]) => {
-      const had = d[k] != null && d[k] !== '' && !same(d[k], v), bad = r.checks && r.checks[k] === false, opt = r.optional?.[k];
-      return { k, v, had, bad, opt, on: !had && !bad && !opt };
+      const had = d[k] != null && d[k] !== '' && !same(d[k], v), unsure = r.checks && r.checks[k] === false, bad = unsure || !!r.warn?.[k], opt = r.optional?.[k];
+      return { k, v, had, bad, opt, on: !had && !unsure && !opt };
     });
     const newPlaces = (r.places || []).filter(p => !(d.places || []).some(x => same(x.v, p)));
     if (newPlaces.length) rows.push({ k: 'places', v: newPlaces, on: true });
