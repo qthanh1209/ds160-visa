@@ -935,6 +935,8 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     return out;
   };
 
+  const SWAP = { E: 'F', F: 'E', P: 'F', K: 'X', X: 'K', H: 'N', N: 'H', U: 'O', O: 'D', D: 'O', C: 'G', G: 'C', I: 'L', L: 'I', T: 'I', B: 'R', R: 'B', M: 'N', V: 'Y', Y: 'V' };
+  const typo = c => { for (let i = 0; i < 3; i++) { const x = SWAP[c[i]]; if (!x) continue; const t = c.slice(0, i) + x + c.slice(i + 1); if (US[t] || OTHER.includes(t)) return t; } return ''; };
   const airports = t => {
     const out = [];
     for (const m of t.matchAll(/\b([A-Z]{3})\b/g)) {
@@ -942,12 +944,15 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
       if (['SAT', 'SUN', 'WED', 'THU', 'FRI', 'TUE', 'MON'].includes(c) && t[m.index - 1] !== '(' && /^,?\s+\d{1,2}\b/.test(after)) continue;
       if (c === 'SAN' && /^\s+(FRANCISCO|JOSE|ANTONIO|BERNARDINO|JUAN)/.test(after)) continue;
       if (c === 'LAS' && !/^\s*(\)|VEGAS|\s*[-–>]|\s*$|\s+\d)/.test(after) && !/\(\s*$/.test(t.slice(0, m.index))) continue;
-      if (US[c] || OTHER.includes(c) || (t[m.index - 1] === '(' && t[m.index + 3] === ')')) out.push({ pos: m.index, c, us: !!US[c] });
+      if (US[c] || OTHER.includes(c) || (t[m.index - 1] === '(' && t[m.index + 3] === ')')) { out.push({ pos: m.index, c, us: !!US[c] }); continue; }
+      // Ảnh chụp hay bị đọc nhầm một chữ (JFK -> JEK): thử đổi các chữ dễ nhầm
+      const fixd = typo(c); if (fixd) out.push({ pos: m.index, c: fixd, us: !!US[fixd] });
     }
     return out;
   };
   const flights = t => [...t.matchAll(/\b([A-Z]{2}|[A-Z]\d|\d[A-Z])\s?-?\s?(\d{2,4})\b/g)]
-    .filter(m => /[A-Z]/.test(m[1]) && !/^(NO|TO|AT|ON|IN|OF|PM|AM|CA|NY|TX|FL|WA|ZIP|VN\d)$/.test(m[1]) || /^(VN|UA|AA|DL|BR|CI|CX|JL|NH|KE|OZ|SQ|EK|QR|TK|VJ|QH|PR|ZG|AS|B6|NK|WN|HA|AC|MU|CZ|CA)$/.test(m[1]))
+    // Mã hãng dạng chữ+số chỉ nhận khi có thật (tránh đọc nhầm QR702 thành R702)
+    .filter(m => /^[A-Z]{2}$/.test(m[1]) ? !/^(NO|TO|AT|ON|IN|OF|PM|AM|NY|TX|FL|WA|OR|BY|UP)$/.test(m[1]) : /^(B6|5J|3K|9C|7C|8M|G3|U2|W6|5X|3U|9W|6E|2P|4U|8L|7L|K6|9G|3S|D7|J2|5W)$/.test(m[1]))
     .map(m => ({ pos: m.index, v: m[1] + m[2] }));
 
   // Tách chặng bay: hai sân bay liền nhau, kèm số hiệu và ngày gần đó
@@ -959,8 +964,10 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
       const lo = off, hi = off + line.length; off = hi + 1;
       const a = ap.filter(x => x.pos >= lo && x.pos < hi); const b = a.find(x => x.c !== a[0]?.c);
       if (!b) continue;
-      const ds = dt.filter(x => x.pos >= lo && x.pos < hi), f = fl.find(x => x.pos >= lo && x.pos < a[0].pos) || fl.find(x => x.pos >= lo && x.pos < hi);
-      const dep = ds.filter(x => x.pos < b.pos)[0] || ds[0], arr = ds.filter(x => x.pos > b.pos).pop() || dep;
+      let ds = dt.filter(x => x.pos >= lo && x.pos < hi); const f = fl.find(x => x.pos >= lo && x.pos < a[0].pos) || fl.find(x => x.pos >= lo && x.pos < hi);
+      let dep = ds.filter(x => x.pos < b.pos)[0] || ds[0], arr = ds.filter(x => x.pos > b.pos).pop() || dep;
+      // Ngày nằm ở dòng phía trên (kiểu vé Qatar, Emirates...): ngày đầu là ngày đi, ngày cuối là ngày đến
+      if (!ds.length) { const up = dt.filter(x => x.pos < lo && x.pos >= lo - 220).filter((x, _, arr2) => t.lastIndexOf('\n', x.pos) === t.lastIndexOf('\n', arr2[arr2.length - 1].pos)); if (up.length) { dep = up[0]; arr = up[up.length - 1]; } }
       const sg = { from: a[0].c, to: b.c, flight: f?.v || '', dep: dep?.v || '', arr: arr?.v || '' };
       if ((dep || f) && !segs.some(x => x.from === sg.from && x.to === sg.to && (x.flight === sg.flight || !sg.flight) && (x.dep === sg.dep || !sg.dep))) segs.push(sg);
     }
@@ -1026,6 +1033,8 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
       if (!f.arrDate && r.checkIn) { f.arrDate = r.checkIn; f.plans = 'Y'; notes.push('Ngày đến lấy theo ngày nhận phòng.'); }
       if (!f.depDate && r.checkOut) { f.depDate = r.checkOut; f.plans = 'Y'; notes.push('Ngày rời Mỹ lấy theo ngày trả phòng.'); }
     });
+    if (tk.length && !f.arrDate) notes.push('Chưa thấy chặng bay vào Mỹ. Nếu vé chiều đi nằm ở file/ảnh khác, hãy chọn thêm file đó.');
+    if (tk.length && !f.depDate) notes.push('Chưa thấy chặng bay rời Mỹ. Nếu vé chiều về nằm ở file/ảnh khác, hãy chọn thêm file đó.');
     if (f.plans === 'Y' && !f.arrCity && f.stayCity) { f.arrCity = f.stayCity; }
     if (f.plans === 'Y' && !f.depCity && f.arrCity && f.depDate) f.depCity = f.arrCity;
     results.forEach(r => r.places.forEach(p => { if (p && !places.includes(p)) places.push(p); }));
