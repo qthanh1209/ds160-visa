@@ -240,5 +240,8 @@
   ];
 
   DS.FIELD = {};
-  DS.SECTIONS.forEach(s => s.f.forEach(f => { DS.FIELD[f.k] = f; f.sec = s.id; }));
+  DS.SECTIONS.forEach(s => s.f.forEach(f => { DS.FIELD[f.k] = f; f.sec = s.id; }));  DS.FORM = {
+    id: 'ds160', name: 'DS-160', title: 'Khai thông tin DS-160', heading: 'THÔNG TIN KHAI DS-160', mark: 'DS160-JSON-v1', file: 'DS160', key: 'ds160-khach', share: 'Thông tin DS-160',
+    scan: { id: ['start', 'personal', 'nat', 'contact', 'ppt'], trip: ['start', 'travel', 'usc'], visa: ['prev'] },
+  };
 })();

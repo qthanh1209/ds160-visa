@@ -19,7 +19,11 @@ h2{font-size:34px;letter-spacing:-.02em;margin:4px 4px 18px}
 h3{font-size:20px;margin:24px 4px 8px}
 /* Thanh trên cùng: mờ trong suốt như Navigation Bar */
 .top{position:sticky;top:0;z-index:5;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--line);padding:8px 20px;padding-top:max(8px,env(safe-area-inset-top));display:flex;gap:12px;align-items:center;min-height:52px}
-.top h1{font-size:17px;font-weight:600;margin-right:auto;letter-spacing:-.01em}
+.top h1{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.forms{display:flex;gap:2px;margin:0 auto 0 12px;background:var(--fill);border-radius:9px;padding:2px}
+.forms a{padding:6px 14px;border-radius:7px;font-size:15px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.forms a[aria-current]{background:var(--card);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.forms a:not([aria-current]):hover{color:var(--ac)}
 .saved{font-size:13px;color:var(--mut)}
 .tools{display:flex;gap:4px 12px;align-items:center}
 #more{display:none}
@@ -84,7 +88,8 @@ button.ghost{background:var(--tint);color:var(--ac)}button.ghost:hover{backgroun
 .send{max-width:none;background:var(--card);border-radius:var(--r);padding:14px 16px 14px 36px;margin:0 0 18px;font-size:15px}.send li{margin-bottom:6px}.send li:last-child{margin:0}
 /* Điện thoại */
 @media(max-width:760px){
-  .top{padding-left:16px;padding-right:8px}.top .saved{display:none}
+  .top{padding-left:16px;padding-right:8px;flex-wrap:wrap;row-gap:6px}.top .saved{display:none}.top h1{margin-right:auto}
+  .forms{order:3;flex:1 0 100%;margin:0 8px 6px 0}.forms a{flex:1;text-align:center;padding:6px 8px}
   #more{display:block}
   .tools{display:none;position:absolute;right:8px;top:calc(100% + 6px);flex-direction:column;align-items:stretch;gap:0;background:var(--card);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.2);padding:0;min-width:240px;overflow:hidden}
   .tools.open{display:flex}.tools button.link{text-align:left;padding:12px 16px;border-top:.5px solid var(--line);border-radius:0}
@@ -127,7 +132,8 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
 </style>
 </head>
 <body>
-<header class="top"><h1>Khai thông tin DS-160</h1>
+<header class="top"><h1 id="title">Khai thông tin DS-160</h1>
+<nav class="forms" id="forms" aria-label="Loại visa"><a href="khach-khai-ds160.html" data-id="ds160">Visa Mỹ</a><a href="khach-khai-uc.html" data-id="uc600">Visa Úc</a></nav>
 <button class="ghost" id="more" type="button" aria-expanded="false" aria-controls="tools">Tùy chọn</button>
 <div class="tools" id="tools"><span class="saved" id="saved" role="status"></span>
 <button class="link" id="open" type="button">Mở file đã lưu</button><input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
@@ -143,7 +149,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
 <script>
 /*JS*/
 (() => {
-  const h = DS.h, $ = id => document.getElementById(id), KEY = 'ds160-khach';
+  const h = DS.h, $ = id => document.getElementById(id), KEY = DS.FORM.key;
   const END = DS.SECTIONS.length; let d = {}, cur = 0; const seen = new Set();
   // Một số trình duyệt chặn lưu trữ khi mở file trực tiếp; khi đó vẫn khai được nhưng không tự lưu.
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); return true; } catch { return false; } } };
@@ -160,8 +166,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
     $('jump').replaceChildren(...items.map((s, i) => h('option', { value: i, selected: i === cur }, `${i + 1}/${items.length}. ${s.vi}${state(s)[0] ? ' – ' + state(s)[0].toLowerCase() : ''}`)));
   }
   // ----- Điền nhanh từ giấy tờ, vé máy bay, đặt phòng -----
-  const ID_SECS = ['start', 'personal', 'nat', 'contact', 'ppt'], TRIP_SECS = ['start', 'travel', 'usc'];
-  const VISA_SECS = ['prev'];
+  const { id: ID_SECS, trip: TRIP_SECS, visa: VISA_SECS } = DS.FORM.scan;
   const SCAN = [...new Set([...ID_SECS, ...TRIP_SECS, ...VISA_SECS])];
   let scanKind = 'cccd';
   const scanCard = id => h('section', { class: 'scan', 'aria-label': 'Điền nhanh' },
@@ -288,7 +293,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
   const touch = matchMedia('(pointer:coarse)').matches;
   const canShare = touch && !!navigator.canShare && (() => { try { return navigator.canShare({ files: [new File(['x'], 'a.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })] }); } catch { return false; } })();
   const save = () => DS.download(DS.profileToXlsx(d), DS.fileName(d));
-  const share = async () => { try { await navigator.share({ files: [xfile()], title: DS.fileName(d), text: 'Thông tin DS-160' }); } catch (x) { if (x.name !== 'AbortError') save(); } };
+  const share = async () => { try { await navigator.share({ files: [xfile()], title: DS.fileName(d), text: DS.FORM.share }); } catch (x) { if (x.name !== 'AbortError') save(); } };
   if (/Zalo|FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly/i.test(navigator.userAgent)) $('inapp').hidden = false;
   const menu = open => { $('tools').classList.toggle('open', open); $('more').setAttribute('aria-expanded', open); };
   $('more').onclick = e => { e.stopPropagation(); menu(!$('tools').classList.contains('open')); };
@@ -298,6 +303,8 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
   $('open').onclick = () => { menu(false); $('file').click(); };
   $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (Object.keys(d).length && !confirm('Thay toàn bộ thông tin đang khai bằng nội dung trong file này?')) return; try { d = (await DS.openFile(f)).d; seen.clear(); go(0); } catch (x) { alert('Không mở được file: ' + x.message); } };
   $('wipe').onclick = () => { menu(false); if (!confirm('Xóa toàn bộ thông tin đã khai trên máy này? Không thể khôi phục.')) return; clearTimeout(timer); d = {}; cur = 0; seen.clear(); store.set(null); draw(); $('saved').textContent = 'Đã xóa'; };
+  document.title = $('title').textContent = DS.FORM.title;
+  document.querySelectorAll('#forms a').forEach(a => { if (a.dataset.id === DS.FORM.id) a.setAttribute('aria-current', 'page'); });
   draw();
 })();
 </script>

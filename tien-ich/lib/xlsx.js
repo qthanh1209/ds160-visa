@@ -65,7 +65,8 @@
   // rows: [{ a, b, s }], s là số thứ tự kiểu: 0 thường, 1 tiêu đề mục, 2 tiêu đề lớn
   const sheet = (rows, w) => `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="${w[0]}" customWidth="1"/><col min="2" max="2" width="${w[1]}" customWidth="1"/></cols><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${[['A', r.a], ['B', r.b]].filter(x => x[1] != null && x[1] !== '').map(([c, v]) => `<c r="${c}${i + 1}" s="${r.s || 0}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
 
-  const MARK = 'DS160-JSON-v1';
+  const MARKS = ['DS160-JSON-v1', 'AU600-JSON-v1'];
+  const mark = () => DS.FORM?.mark || 'DS160-JSON-v1';
   DS.profileToXlsx = d => {
     const show = (f, o) => {
       const v = o[f.k]; if (v == null || v === '') return '';
@@ -75,7 +76,7 @@
       if (f.opts || f.t === 'country' || f.t === 'state') return DS.optText(f, v);
       return v;
     };
-    const rows = [{ a: 'THÔNG TIN KHAI DS-160', b: [d.surname, d.given].filter(Boolean).join(' '), s: 2 }];
+    const rows = [{ a: DS.FORM?.heading || 'THÔNG TIN KHAI DS-160', b: [d.surname, d.given].filter(Boolean).join(' '), s: 2 }];
     DS.SECTIONS.forEach(s => {
       rows.push({ a: s.vi, b: ' ', s: 1 });
       s.f.filter(f => DS.visible(f, d)).forEach(f => {
@@ -83,7 +84,7 @@
         (d[f.k] || []).forEach((r, i) => f.row.filter(g => DS.visible(g, d, r)).forEach(g => rows.push({ a: `${f.vi} #${i + 1} – ${g.vi}`, b: show(g, r) })));
       });
     });
-    const json = JSON.stringify(d).replace(/[\ud800-\udfff]/g, c => '\\u' + c.charCodeAt(0).toString(16)), data = [{ a: MARK }];
+    const json = JSON.stringify(d).replace(/[\ud800-\udfff]/g, c => '\\u' + c.charCodeAt(0).toString(16)), data = [{ a: mark() }];
     for (let i = 0; i < json.length; i += 8000) data.push({ a: json.slice(i, i + 8000) });
     const ct = 'application/vnd.openxmlformats-officedocument.spreadsheetml.', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', H = '<?xml version="1.0" encoding="UTF-8"?>';
     return zip([
@@ -98,7 +99,8 @@
   };
   // Trả dữ liệu nếu file do form khách khai xuất ra, ngược lại null.
   DS.profileFromSheets = sheets => {
-    const s = sheets.find(x => x.rows[0]?.A === MARK); if (!s) return null;
+    const s = sheets.find(x => MARKS.includes(x.rows[0]?.A)); if (!s) return null;
+    if (s.rows[0].A !== mark()) throw new Error(s.rows[0].A === 'DS160-JSON-v1' ? 'Đây là file của form visa Mỹ (DS-160). Hãy mở bằng tab Visa Mỹ.' : 'Đây là file của form visa nước khác. Hãy mở bằng đúng tab của nước đó.');
     const d = JSON.parse(s.rows.slice(1).map(r => r.A).join(''));
     if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('Dữ liệu trong file bị hỏng');
     return d;

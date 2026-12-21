@@ -70,8 +70,8 @@
     root.replaceChildren(h('h2', { tabIndex: -1 }, sec.vi), sec.note ? h('p', { class: 'note' }, sec.note) : '', ...sec.f.map(f => field(f, d, f.k)).filter(Boolean));
     if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
   };
-  DS.fileName = d => `DS160_${[d.surname, d.given].filter(Boolean).map(x => DS.ascii(x).replace(/[^A-Za-z0-9]+/g, '_')).join('_') || 'chua_ten'}.xlsx`;
+  DS.fileName = d => `${DS.FORM?.file || 'DS160'}_${[d.surname, d.given].filter(Boolean).map(x => DS.ascii(x).replace(/[^A-Za-z0-9]+/g, '_')).join('_') || 'chua_ten'}.xlsx`;
   DS.download = (blob, name) => { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
   // Đọc file do form xuất ra hoặc file mẫu cũ
-  DS.openFile = async file => { const s = await DS.readXlsx(await file.arrayBuffer()), d = DS.profileFromSheets(s); return d ? { d, notes: [] } : DS.importOldTemplate(s); };
+  DS.openFile = async file => { const s = await DS.readXlsx(await file.arrayBuffer()), d = DS.profileFromSheets(s); if (d) return { d, notes: [] }; if (DS.FORM && DS.FORM.id !== 'ds160') throw new Error('File này không phải file thông tin của form này.'); return DS.importOldTemplate(s); };
 })();

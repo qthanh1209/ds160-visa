@@ -51,7 +51,11 @@ h2{font-size:34px;letter-spacing:-.02em;margin:4px 4px 18px}
 h3{font-size:20px;margin:24px 4px 8px}
 /* Thanh trên cùng: mờ trong suốt như Navigation Bar */
 .top{position:sticky;top:0;z-index:5;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--line);padding:8px 20px;padding-top:max(8px,env(safe-area-inset-top));display:flex;gap:12px;align-items:center;min-height:52px}
-.top h1{font-size:17px;font-weight:600;margin-right:auto;letter-spacing:-.01em}
+.top h1{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.forms{display:flex;gap:2px;margin:0 auto 0 12px;background:var(--fill);border-radius:9px;padding:2px}
+.forms a{padding:6px 14px;border-radius:7px;font-size:15px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.forms a[aria-current]{background:var(--card);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.forms a:not([aria-current]):hover{color:var(--ac)}
 .saved{font-size:13px;color:var(--mut)}
 .tools{display:flex;gap:4px 12px;align-items:center}
 #more{display:none}
@@ -116,7 +120,8 @@ button.ghost{background:var(--tint);color:var(--ac)}button.ghost:hover{backgroun
 .send{max-width:none;background:var(--card);border-radius:var(--r);padding:14px 16px 14px 36px;margin:0 0 18px;font-size:15px}.send li{margin-bottom:6px}.send li:last-child{margin:0}
 /* Điện thoại */
 @media(max-width:760px){
-  .top{padding-left:16px;padding-right:8px}.top .saved{display:none}
+  .top{padding-left:16px;padding-right:8px;flex-wrap:wrap;row-gap:6px}.top .saved{display:none}.top h1{margin-right:auto}
+  .forms{order:3;flex:1 0 100%;margin:0 8px 6px 0}.forms a{flex:1;text-align:center;padding:6px 8px}
   #more{display:block}
   .tools{display:none;position:absolute;right:8px;top:calc(100% + 6px);flex-direction:column;align-items:stretch;gap:0;background:var(--card);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.2);padding:0;min-width:240px;overflow:hidden}
   .tools.open{display:flex}.tools button.link{text-align:left;padding:12px 16px;border-top:.5px solid var(--line);border-radius:0}
@@ -159,7 +164,8 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.4)}
 </style>
 </head>
 <body>
-<header class="top"><h1>Khai thông tin DS-160</h1>
+<header class="top"><h1 id="title">Khai thông tin DS-160</h1>
+<nav class="forms" id="forms" aria-label="Loại visa"><a href="khach-khai-ds160.html" data-id="ds160">Visa Mỹ</a><a href="khach-khai-uc.html" data-id="uc600">Visa Úc</a></nav>
 <button class="ghost" id="more" type="button" aria-expanded="false" aria-controls="tools">Tùy chọn</button>
 <div class="tools" id="tools"><span class="saved" id="saved" role="status"></span>
 <button class="link" id="open" type="button">Mở file đã lưu</button><input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
@@ -421,7 +427,10 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   ];
 
   DS.FIELD = {};
-  DS.SECTIONS.forEach(s => s.f.forEach(f => { DS.FIELD[f.k] = f; f.sec = s.id; }));
+  DS.SECTIONS.forEach(s => s.f.forEach(f => { DS.FIELD[f.k] = f; f.sec = s.id; }));  DS.FORM = {
+    id: 'ds160', name: 'DS-160', title: 'Khai thông tin DS-160', heading: 'THÔNG TIN KHAI DS-160', mark: 'DS160-JSON-v1', file: 'DS160', key: 'ds160-khach', share: 'Thông tin DS-160',
+    scan: { id: ['start', 'personal', 'nat', 'contact', 'ppt'], trip: ['start', 'travel', 'usc'], visa: ['prev'] },
+  };
 })();
 
 // Chuẩn hóa giá trị và kiểm tra lỗi.
@@ -517,7 +526,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
       const v = DS.val(o, f);
       if (!v) { if (f.t === 'area' || f.tr) { if (staff) at('err', 'cần bản tiếng Anh'); } else at('err', 'giá trị không hợp lệ'); return; }
       const max = f.max || { phone: 15, email: 50, area: 4000 }[f.t];
-      if (max && v.length > max) at('err', `dài ${v.length} ký tự, DS-160 chỉ nhận ${max}`);
+      if (max && v.length > max) at('err', `dài ${v.length} ký tự, ${DS.FORM?.name || 'DS-160'} chỉ nhận ${max}`);
       if (f.t === 'addr' && DS.splitAddr(v)[1].length > 40) at('err', 'không tách vừa 2 dòng 40 ký tự, hãy viết gọn lại');
       if (f.t === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) at('err', 'email không đúng dạng');
       if (f.t === 'phone' && v.length < 7) at('err', 'số điện thoại quá ngắn');
@@ -535,10 +544,13 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     } else if (d.nid && d.nat === 'VTNM' && !/^(\d{9}|\d{12})$/.test(d.nid)) add('warn', F.nid, 'CCCD phải có 12 số, CMND cũ có 9 số');
     if (iss && exp && exp <= iss) add('err', F.pptExp, 'Ngày hết hạn hộ chiếu phải sau ngày cấp');
     if (iss && iss > now) add('err', F.pptIssue, 'Ngày cấp hộ chiếu nằm ở tương lai');
-    const trip = D('arrDate') && d.plans === 'Y' ? D('arrDate') : d.plans === 'N' ? D('intDate') : null;
+    const us = !DS.FORM || DS.FORM.id === 'ds160';
+    const trip = !us ? D('arrDate') : D('arrDate') && d.plans === 'Y' ? D('arrDate') : d.plans === 'N' ? D('intDate') : null;
     if (exp && exp < now) add('err', F.pptExp, 'Hộ chiếu đã hết hạn');
     else if (exp && exp < addMonths(trip || now, 6)) add('warn', F.pptExp, 'Hộ chiếu còn dưới 6 tháng tính từ ngày đi');
     if (d.pptCountry === 'VTNM' && d.pptNum && !/^[A-Z]\d{7,8}$/i.test(String(d.pptNum).trim())) add('warn', F.pptNum, 'Số hộ chiếu Việt Nam thường là 1 chữ cái và 7–8 chữ số');
+    if (!us) DS.FORM.check?.(d, add, D, now);
+    else {
     if (trip && trip < now) add('err', d.plans === 'Y' ? F.arrDate : F.intDate, 'Ngày đến Mỹ đã qua');
     if (d.plans === 'Y' && D('arrDate') && D('depDate') && D('depDate') < D('arrDate')) add('err', F.depDate, 'Ngày rời Mỹ phải sau ngày đến');
     if (d.plans === 'Y' && D('arrDate') && D('depDate') && D('depDate') > addMonths(D('arrDate'), 6)) add('warn', F.depDate, 'Thời gian ở Mỹ dài hơn 6 tháng');
@@ -547,6 +559,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     if (D('empStart') && D('empStart') > now) add('err', F.empStart, 'Ngày bắt đầu làm việc nằm ở tương lai');
     if (d.pocRel === 'R' && d.immRel === 'N' && d.othRel === 'N') add('warn', F.othRel, 'Người liên hệ ở Mỹ là họ hàng nhưng lại khai không có họ hàng ở Mỹ');
     [['prevEmps', 'Nơi làm cũ'], ['educs', 'Trường'], ['mils', 'Quân đội'], ['exes', 'Hôn nhân']].forEach(([k, n]) => { if (DS.visible(F[k], d)) (d[k] || []).forEach((r, i) => { const a = DS.toDate(r.from), b = DS.toDate(r.to); if (a && b && b < a) add('err', F[k], `${n} #${i + 1}: ngày kết thúc trước ngày bắt đầu`, i, 'to'); }); });
+    }
     return out;
   };
 })();
@@ -618,7 +631,8 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   // rows: [{ a, b, s }], s là số thứ tự kiểu: 0 thường, 1 tiêu đề mục, 2 tiêu đề lớn
   const sheet = (rows, w) => `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="${w[0]}" customWidth="1"/><col min="2" max="2" width="${w[1]}" customWidth="1"/></cols><sheetData>${rows.map((r, i) => `<row r="${i + 1}">${[['A', r.a], ['B', r.b]].filter(x => x[1] != null && x[1] !== '').map(([c, v]) => `<c r="${c}${i + 1}" s="${r.s || 0}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
 
-  const MARK = 'DS160-JSON-v1';
+  const MARKS = ['DS160-JSON-v1', 'AU600-JSON-v1'];
+  const mark = () => DS.FORM?.mark || 'DS160-JSON-v1';
   DS.profileToXlsx = d => {
     const show = (f, o) => {
       const v = o[f.k]; if (v == null || v === '') return '';
@@ -628,7 +642,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
       if (f.opts || f.t === 'country' || f.t === 'state') return DS.optText(f, v);
       return v;
     };
-    const rows = [{ a: 'THÔNG TIN KHAI DS-160', b: [d.surname, d.given].filter(Boolean).join(' '), s: 2 }];
+    const rows = [{ a: DS.FORM?.heading || 'THÔNG TIN KHAI DS-160', b: [d.surname, d.given].filter(Boolean).join(' '), s: 2 }];
     DS.SECTIONS.forEach(s => {
       rows.push({ a: s.vi, b: ' ', s: 1 });
       s.f.filter(f => DS.visible(f, d)).forEach(f => {
@@ -636,7 +650,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
         (d[f.k] || []).forEach((r, i) => f.row.filter(g => DS.visible(g, d, r)).forEach(g => rows.push({ a: `${f.vi} #${i + 1} – ${g.vi}`, b: show(g, r) })));
       });
     });
-    const json = JSON.stringify(d).replace(/[\ud800-\udfff]/g, c => '\\u' + c.charCodeAt(0).toString(16)), data = [{ a: MARK }];
+    const json = JSON.stringify(d).replace(/[\ud800-\udfff]/g, c => '\\u' + c.charCodeAt(0).toString(16)), data = [{ a: mark() }];
     for (let i = 0; i < json.length; i += 8000) data.push({ a: json.slice(i, i + 8000) });
     const ct = 'application/vnd.openxmlformats-officedocument.spreadsheetml.', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', H = '<?xml version="1.0" encoding="UTF-8"?>';
     return zip([
@@ -651,7 +665,8 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   };
   // Trả dữ liệu nếu file do form khách khai xuất ra, ngược lại null.
   DS.profileFromSheets = sheets => {
-    const s = sheets.find(x => x.rows[0]?.A === MARK); if (!s) return null;
+    const s = sheets.find(x => MARKS.includes(x.rows[0]?.A)); if (!s) return null;
+    if (s.rows[0].A !== mark()) throw new Error(s.rows[0].A === 'DS160-JSON-v1' ? 'Đây là file của form visa Mỹ (DS-160). Hãy mở bằng tab Visa Mỹ.' : 'Đây là file của form visa nước khác. Hãy mở bằng đúng tab của nước đó.');
     const d = JSON.parse(s.rows.slice(1).map(r => r.A).join(''));
     if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('Dữ liệu trong file bị hỏng');
     return d;
@@ -882,10 +897,10 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     root.replaceChildren(h('h2', { tabIndex: -1 }, sec.vi), sec.note ? h('p', { class: 'note' }, sec.note) : '', ...sec.f.map(f => field(f, d, f.k)).filter(Boolean));
     if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
   };
-  DS.fileName = d => `DS160_${[d.surname, d.given].filter(Boolean).map(x => DS.ascii(x).replace(/[^A-Za-z0-9]+/g, '_')).join('_') || 'chua_ten'}.xlsx`;
+  DS.fileName = d => `${DS.FORM?.file || 'DS160'}_${[d.surname, d.given].filter(Boolean).map(x => DS.ascii(x).replace(/[^A-Za-z0-9]+/g, '_')).join('_') || 'chua_ten'}.xlsx`;
   DS.download = (blob, name) => { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
   // Đọc file do form xuất ra hoặc file mẫu cũ
-  DS.openFile = async file => { const s = await DS.readXlsx(await file.arrayBuffer()), d = DS.profileFromSheets(s); return d ? { d, notes: [] } : DS.importOldTemplate(s); };
+  DS.openFile = async file => { const s = await DS.readXlsx(await file.arrayBuffer()), d = DS.profileFromSheets(s); if (d) return { d, notes: [] }; if (DS.FORM && DS.FORM.id !== 'ds160') throw new Error('File này không phải file thông tin của form này.'); return DS.importOldTemplate(s); };
 })();
 
 // Đọc vé máy bay và xác nhận đặt phòng khách sạn (chữ đã trích từ PDF hoặc ảnh)
@@ -1401,7 +1416,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
 })();
 
 (() => {
-  const h = DS.h, $ = id => document.getElementById(id), KEY = 'ds160-khach';
+  const h = DS.h, $ = id => document.getElementById(id), KEY = DS.FORM.key;
   const END = DS.SECTIONS.length; let d = {}, cur = 0; const seen = new Set();
   // Một số trình duyệt chặn lưu trữ khi mở file trực tiếp; khi đó vẫn khai được nhưng không tự lưu.
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set(v) { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); return true; } catch { return false; } } };
@@ -1418,8 +1433,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
     $('jump').replaceChildren(...items.map((s, i) => h('option', { value: i, selected: i === cur }, `${i + 1}/${items.length}. ${s.vi}${state(s)[0] ? ' – ' + state(s)[0].toLowerCase() : ''}`)));
   }
   // ----- Điền nhanh từ giấy tờ, vé máy bay, đặt phòng -----
-  const ID_SECS = ['start', 'personal', 'nat', 'contact', 'ppt'], TRIP_SECS = ['start', 'travel', 'usc'];
-  const VISA_SECS = ['prev'];
+  const { id: ID_SECS, trip: TRIP_SECS, visa: VISA_SECS } = DS.FORM.scan;
   const SCAN = [...new Set([...ID_SECS, ...TRIP_SECS, ...VISA_SECS])];
   let scanKind = 'cccd';
   const scanCard = id => h('section', { class: 'scan', 'aria-label': 'Điền nhanh' },
@@ -1546,7 +1560,7 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   const touch = matchMedia('(pointer:coarse)').matches;
   const canShare = touch && !!navigator.canShare && (() => { try { return navigator.canShare({ files: [new File(['x'], 'a.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })] }); } catch { return false; } })();
   const save = () => DS.download(DS.profileToXlsx(d), DS.fileName(d));
-  const share = async () => { try { await navigator.share({ files: [xfile()], title: DS.fileName(d), text: 'Thông tin DS-160' }); } catch (x) { if (x.name !== 'AbortError') save(); } };
+  const share = async () => { try { await navigator.share({ files: [xfile()], title: DS.fileName(d), text: DS.FORM.share }); } catch (x) { if (x.name !== 'AbortError') save(); } };
   if (/Zalo|FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly/i.test(navigator.userAgent)) $('inapp').hidden = false;
   const menu = open => { $('tools').classList.toggle('open', open); $('more').setAttribute('aria-expanded', open); };
   $('more').onclick = e => { e.stopPropagation(); menu(!$('tools').classList.contains('open')); };
@@ -1556,6 +1570,8 @@ DS.STATES=DS.parseOpts("AL=ALABAMA|AK=ALASKA|AS=AMERICAN SAMOA|AZ=ARIZONA|AR=ARK
   $('open').onclick = () => { menu(false); $('file').click(); };
   $('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (Object.keys(d).length && !confirm('Thay toàn bộ thông tin đang khai bằng nội dung trong file này?')) return; try { d = (await DS.openFile(f)).d; seen.clear(); go(0); } catch (x) { alert('Không mở được file: ' + x.message); } };
   $('wipe').onclick = () => { menu(false); if (!confirm('Xóa toàn bộ thông tin đã khai trên máy này? Không thể khôi phục.')) return; clearTimeout(timer); d = {}; cur = 0; seen.clear(); store.set(null); draw(); $('saved').textContent = 'Đã xóa'; };
+  document.title = $('title').textContent = DS.FORM.title;
+  document.querySelectorAll('#forms a').forEach(a => { if (a.dataset.id === DS.FORM.id) a.setAttribute('aria-current', 'page'); });
   draw();
 })();
 </script>

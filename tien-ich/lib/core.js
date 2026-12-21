@@ -91,7 +91,7 @@
       const v = DS.val(o, f);
       if (!v) { if (f.t === 'area' || f.tr) { if (staff) at('err', 'cần bản tiếng Anh'); } else at('err', 'giá trị không hợp lệ'); return; }
       const max = f.max || { phone: 15, email: 50, area: 4000 }[f.t];
-      if (max && v.length > max) at('err', `dài ${v.length} ký tự, DS-160 chỉ nhận ${max}`);
+      if (max && v.length > max) at('err', `dài ${v.length} ký tự, ${DS.FORM?.name || 'DS-160'} chỉ nhận ${max}`);
       if (f.t === 'addr' && DS.splitAddr(v)[1].length > 40) at('err', 'không tách vừa 2 dòng 40 ký tự, hãy viết gọn lại');
       if (f.t === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) at('err', 'email không đúng dạng');
       if (f.t === 'phone' && v.length < 7) at('err', 'số điện thoại quá ngắn');
@@ -109,10 +109,13 @@
     } else if (d.nid && d.nat === 'VTNM' && !/^(\d{9}|\d{12})$/.test(d.nid)) add('warn', F.nid, 'CCCD phải có 12 số, CMND cũ có 9 số');
     if (iss && exp && exp <= iss) add('err', F.pptExp, 'Ngày hết hạn hộ chiếu phải sau ngày cấp');
     if (iss && iss > now) add('err', F.pptIssue, 'Ngày cấp hộ chiếu nằm ở tương lai');
-    const trip = D('arrDate') && d.plans === 'Y' ? D('arrDate') : d.plans === 'N' ? D('intDate') : null;
+    const us = !DS.FORM || DS.FORM.id === 'ds160';
+    const trip = !us ? D('arrDate') : D('arrDate') && d.plans === 'Y' ? D('arrDate') : d.plans === 'N' ? D('intDate') : null;
     if (exp && exp < now) add('err', F.pptExp, 'Hộ chiếu đã hết hạn');
     else if (exp && exp < addMonths(trip || now, 6)) add('warn', F.pptExp, 'Hộ chiếu còn dưới 6 tháng tính từ ngày đi');
     if (d.pptCountry === 'VTNM' && d.pptNum && !/^[A-Z]\d{7,8}$/i.test(String(d.pptNum).trim())) add('warn', F.pptNum, 'Số hộ chiếu Việt Nam thường là 1 chữ cái và 7–8 chữ số');
+    if (!us) DS.FORM.check?.(d, add, D, now);
+    else {
     if (trip && trip < now) add('err', d.plans === 'Y' ? F.arrDate : F.intDate, 'Ngày đến Mỹ đã qua');
     if (d.plans === 'Y' && D('arrDate') && D('depDate') && D('depDate') < D('arrDate')) add('err', F.depDate, 'Ngày rời Mỹ phải sau ngày đến');
     if (d.plans === 'Y' && D('arrDate') && D('depDate') && D('depDate') > addMonths(D('arrDate'), 6)) add('warn', F.depDate, 'Thời gian ở Mỹ dài hơn 6 tháng');
@@ -121,6 +124,7 @@
     if (D('empStart') && D('empStart') > now) add('err', F.empStart, 'Ngày bắt đầu làm việc nằm ở tương lai');
     if (d.pocRel === 'R' && d.immRel === 'N' && d.othRel === 'N') add('warn', F.othRel, 'Người liên hệ ở Mỹ là họ hàng nhưng lại khai không có họ hàng ở Mỹ');
     [['prevEmps', 'Nơi làm cũ'], ['educs', 'Trường'], ['mils', 'Quân đội'], ['exes', 'Hôn nhân']].forEach(([k, n]) => { if (DS.visible(F[k], d)) (d[k] || []).forEach((r, i) => { const a = DS.toDate(r.from), b = DS.toDate(r.to); if (a && b && b < a) add('err', F[k], `${n} #${i + 1}: ngày kết thúc trước ngày bắt đầu`, i, 'to'); }); });
+    }
     return out;
   };
 })();
